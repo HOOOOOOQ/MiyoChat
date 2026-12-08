@@ -1,0 +1,6 @@
+**/node_modules
+**/.next
+**/.env
+**/.env.local
+mobile/.dart_tool
+mobile/build
