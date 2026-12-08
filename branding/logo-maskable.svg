@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat maskable icon">
+  <title>MiyoChat — maskable icon</title>
+  <defs>
+    <linearGradient id="mk-bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9EC4"/>
+      <stop offset="0.48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="mk-mark" x1="420" y1="430" x2="604" y2="586" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EC4899"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <filter id="mk-shadow" x="-25%" y="-20%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#241242" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#mk-bg)"/>
+  <circle cx="512" cy="512" r="470" fill="#FFFFFF" opacity="0.06"/>
+  <g filter="url(#mk-shadow)">
+    <path d="M 512 330 C 658 330 760 412 760 528 C 760 644 658 726 512 726 C 480 726 450 723 423 717 L 340 758 C 326 765 313 754 316 739 L 331 681 C 289 646 264 590 264 528 C 264 412 366 330 512 330 Z" fill="#FFFFFF"/>
+  </g>
+  <path d="M 424 590 V 468 L 512 558 L 600 468 V 590" fill="none" stroke="url(#mk-mark)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

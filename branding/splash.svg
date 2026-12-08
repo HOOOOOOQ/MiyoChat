@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400" role="img" aria-label="MiyoChat splash screen">
+  <title>MiyoChat — splash</title>
+  <defs>
+    <linearGradient id="sp-bg" x1="0" y1="0" x2="1080" y2="2400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB3D1"/>
+      <stop offset="0.45" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#2F6BE0"/>
+    </linearGradient>
+    <linearGradient id="sp-tile" x1="340" y1="880" x2="740" y2="1280" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1E9FF"/>
+    </linearGradient>
+    <linearGradient id="sp-mark" x1="470" y1="980" x2="620" y2="1110" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EC4899"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <radialGradient id="sp-glow" cx="0" cy="0" r="1" gradientTransform="translate(400 700) rotate(50) scale(900)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="sp-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#1B0F3A" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="2400" fill="url(#sp-bg)"/>
+  <rect width="1080" height="2400" fill="url(#sp-glow)"/>
+  <circle cx="900" cy="360" r="150" fill="#FFFFFF" opacity="0.10"/>
+  <circle cx="150" cy="2000" r="190" fill="#FFFFFF" opacity="0.08"/>
+
+  <g filter="url(#sp-shadow)">
+    <rect x="340" y="880" width="400" height="400" rx="110" fill="url(#sp-tile)"/>
+  </g>
+  <path d="M 440 1184 C 410 1156 396 1114 396 1080 C 396 1014 460 966 540 966 C 620 966 684 1014 684 1080 C 684 1146 620 1184 540 1184 C 527 1184 514 1183 502 1180 L 466 1196 C 456 1200 447 1192 450 1182 Z" fill="#FFFFFF" stroke="#E9DEFF" stroke-width="4"/>
+  <path d="M 476 1150 V 1076 L 540 1128 L 604 1076 V 1150" fill="none" stroke="url(#sp-mark)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <text x="540" y="1420" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
+  <text x="540" y="1480" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="5" fill="#F3E9FF" opacity="0.9">CHAT, SIMPLY.</text>
+</svg>

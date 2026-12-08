@@ -1,0 +1,9 @@
+{
+  "name": "miyochat-svg-renderer",
+  "private": true,
+  "description": "Fallback renderer untuk tools/build_assets.sh ketika rsvg-convert/ImageMagick tidak ada.",
+  "type": "module",
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}

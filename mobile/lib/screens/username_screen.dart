@@ -1,28 +1,135 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
-import 'home_screen.dart';
+import 'package:provider/provider.dart';
 
+import '../state/auth_controller.dart';
+import '../state/theme_controller.dart';
+import '../widgets/miyo_logo.dart';
+
+/// Layar pemilihan username untuk akun baru (3–20 karakter: a-z, 0-9, _).
 class UsernameScreen extends StatefulWidget {
-  final String accessToken; final bool needsUsername;
-  const UsernameScreen({super.key, required this.accessToken, required this.needsUsername});
-  @override State<UsernameScreen> createState() => _UsernameScreenState();
+  const UsernameScreen({super.key});
+
+  @override
+  State<UsernameScreen> createState() => _UsernameScreenState();
 }
+
 class _UsernameScreenState extends State<UsernameScreen> {
-  final controller = TextEditingController(); String? error; bool busy = false;
-  Future<void> save() async {
-    setState(() {busy=true; error=null;});
-    try {
-      await ApiService.post('/auth/username', {'username':controller.text}, token:widget.accessToken);
-      if(!mounted)return;
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => HomeScreen(token:widget.accessToken)));
-    } catch(e) { setState(()=>error=e.toString()); }
-    finally { if(mounted)setState(()=>busy=false); }
+  final _controller = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
-  @override Widget build(BuildContext context) => Scaffold(appBar:AppBar(title:const Text('Buat username')),
-    body:Padding(padding:const EdgeInsets.all(24), child:Column(children:[
-      const Text('Pilih username unik untuk akun MiyoChat.'),
-      TextField(controller:controller, decoration:const InputDecoration(prefixText:'@', hintText:'nama_kamu')),
-      if(error!=null) Text(error!,style:const TextStyle(color:Colors.red)),
-      const SizedBox(height:16), FilledButton(onPressed:busy?null:save, child:const Text('Simpan'))
-    ])));
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    await context.read<AuthController>().saveUsername(_controller.text);
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>().theme;
+    final auth = context.watch<AuthController>();
+
+    return Scaffold(
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: MiyoThemeCatalog.brandGradient,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: theme.surface,
+                  borderRadius: BorderRadius.circular(theme.cardRadius),
+                  border: Border.all(color: theme.border),
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Center(child: MiyoLogo(size: 64)),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Pilih username',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: theme.text,
+                          letterSpacing: -0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Username dipakai teman untuk menemukan Anda. 3–20 karakter, hanya huruf kecil, angka, dan garis bawah.',
+                        style: TextStyle(color: theme.muted, fontSize: 13, height: 1.5),
+                      ),
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: _controller,
+                        autofocus: true,
+                        enabled: !_saving,
+                        maxLength: 20,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _save(),
+                        style: TextStyle(color: theme.text),
+                        decoration: InputDecoration(
+                          prefixText: '@',
+                          hintText: 'nama_kamu',
+                          counterStyle: TextStyle(color: theme.muted),
+                        ),
+                        validator: (value) {
+                          final text = (value ?? '').trim().toLowerCase();
+                          if (!RegExp(r'^[a-z0-9_]{3,20}$').hasMatch(text)) {
+                            return 'Gunakan 3–20 karakter: a-z, 0-9, atau _';
+                          }
+                          return null;
+                        },
+                      ),
+                      if (auth.error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            auth.error!,
+                            style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12.5),
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _saving ? null : _save,
+                          child: _saving
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Text('Simpan & mulai chat'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

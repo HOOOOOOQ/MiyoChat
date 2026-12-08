@@ -1,41 +1,149 @@
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import '../config/app_config.dart';
-import '../services/api_service.dart';
-import 'username_screen.dart';
+import 'package:provider/provider.dart';
 
-class SignInScreen extends StatefulWidget {
+import '../config/app_config.dart';
+import '../state/auth_controller.dart';
+import '../state/theme_controller.dart';
+import '../themes/theme_catalog.dart';
+import '../widgets/miyo_logo.dart';
+
+/// Layar masuk: logo brand, penjelasan singkat E2EE, dan tombol Google.
+/// Google Sign-In "perlu uji di perangkat" — emulator tanpa Play Services
+/// akan menampilkan error konfigurasi.
+class SignInScreen extends StatelessWidget {
   const SignInScreen({super.key});
-  @override State<SignInScreen> createState() => _SignInScreenState();
-}
-class _SignInScreenState extends State<SignInScreen> {
-  bool busy = false; String? error;
-  final google = GoogleSignIn(serverClientId: AppConfig.googleWebClientId, scopes: ['email','profile']);
-  Future<void> signIn() async {
-    setState(() { busy = true; error = null; });
-    try {
-      final account = await google.signIn();
-      if (account == null) return;
-      final auth = await account.authentication;
-      if (auth.idToken == null) throw Exception('Google ID Token tidak tersedia. Periksa konfigurasi OAuth.');
-      final result = await ApiService.post('/auth/google', {'idToken': auth.idToken});
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) =>
-        UsernameScreen(accessToken: result['accessToken'], needsUsername: result['needsUsername'] == true)));
-    } catch(e) { setState(() => error = e.toString()); }
-    finally { if(mounted) setState(() => busy = false); }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthController>();
+    final theme = context.watch<ThemeController>().theme;
+    final issues = AppConfig.configurationIssues();
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: MiyoThemeCatalog.brandGradient,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const MiyoLogo(size: 104),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'MiyoChat',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Chat, simply. End-to-end encrypted.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white.withOpacity(0.92), fontSize: 14.5),
+                  ),
+                  const SizedBox(height: 34),
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: theme.surface.withOpacity(0.92),
+                      borderRadius: BorderRadius.circular(theme.cardRadius),
+                      border: Border.all(color: theme.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.22),
+                          blurRadius: 40,
+                          offset: const Offset(0, 18),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (issues.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF3CD),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Build belum dikonfigurasi',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF7A5C00),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  issues.join('\n'),
+                                  style: const TextStyle(color: Color(0xFF7A5C00), fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () => context.read<AuthController>().signInWithGoogle(),
+                            icon: const Icon(Icons.g_mobiledata_rounded, size: 30),
+                            label: const Text(
+                              'Lanjutkan dengan Google',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        if (auth.error != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            auth.error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12.5),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        Text(
+                          'Kami tidak meminta password. Kunci pesan hanya ada di perangkat ini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.muted, fontSize: 11.5, height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.lock_rounded, size: 13, color: Colors.white.withOpacity(0.85)),
+                      const SizedBox(width: 6),
+                      Text(
+                        'E2EE per perangkat · v${AppConfig.appName == 'MiyoChat' ? '2.0.0' : ''}',
+                        style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
-  @override Widget build(BuildContext context) => Scaffold(
-    body: Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(
-      mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.chat_bubble_rounded, size: 64, color: Color(0xFF16875D)),
-        const SizedBox(height: 12), const Text('MiyoChat', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
-        const Text('Chat with everyone, simply.'),
-        const SizedBox(height: 28),
-        FilledButton.icon(onPressed: busy ? null : signIn, icon: const Icon(Icons.login),
-          label: Text(busy ? 'Menghubungkan...' : 'Lanjutkan dengan Google')),
-        if(error != null) Text(error!, style: const TextStyle(color: Colors.red)),
-      ],
-    ))),
-  );
 }
