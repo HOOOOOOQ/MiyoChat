@@ -111,8 +111,11 @@ if [ -d "$MOBILE/android" ]; then
   render "$BRAND/logo-monochrome.svg" 48 48 "$ANDROID_RES/drawable-xhdpi/ic_stat_miyo.png"
   render "$BRAND/logo-monochrome.svg" 72 72 "$ANDROID_RES/drawable-xxhdpi/ic_stat_miyo.png"
   render "$BRAND/logo-monochrome.svg" 96 96 "$ANDROID_RES/drawable-xxxhdpi/ic_stat_miyo.png"
-  # Splash native (flutter_native_splash) akan menimpa ini bila flutter tersedia.
-  render "$BRAND/splash.svg" 621 1380 "$ANDROID_RES/drawable-night/splash_bg.png" || true
+  # Splash native dihasilkan flutter_native_splash (langkah CI). JANGAN menulis
+  # hanya ke drawable-night: Android lint menolak resource yang punya kualifier
+  # -night tanpa versi dasar (MissingDefaultResource → build release GAGAL).
+  # Karena itu PNG dicetak ke folder assets; generator memakai berkas ini.
+  render "$BRAND/splash.svg" 621 1380 "$MOBILE/assets/icon/splash.png"
   # Ikon adaptif: foreground & background terpisah (area aman 66%).
   render "$BRAND/logo-foreground.svg" 432 432 "$ANDROID_RES/mipmap-mdpi/ic_launcher_foreground.png"
   render "$BRAND/logo-background.svg" 432 432 "$ANDROID_RES/mipmap-mdpi/ic_launcher_background.png"

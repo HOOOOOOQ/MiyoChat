@@ -471,7 +471,13 @@ BUKAN dengan menambah blok `android { }` kedua — dua blok akan saling menimpa
    `flutter_native_splash` tetap membuat varian `-night` walau konfigurasi `dark:`
    tidak diisi, tetapi tidak membuat versi defaultnya →
    *"no declaration in the base drawable folder ... can lead to crashes"*.
-   **Keputusan:** isi `dark:` eksplisit (nilai sama, splash memang selalu gelap).
+   **Penyebab sebenarnya:** `tools/build_assets.sh` menulis splash **hanya** ke
+   `drawable-night/`. Generator splash di kemudian hari membuat nama yang berbeda,
+   jadi resource yatim itu tertinggal dan memicu lint.
+   **Keputusan:** (a) `build_assets.sh` tidak lagi menulis ke `drawable-night`,
+   hanya ke `assets/icon/splash.png`; (b) `dark:` tetap diisi eksplisit;
+   (c) CI membersihkan resource ber-kualifier yang tidak punya versi dasar
+   (density `-mdpi` dst. dikecualikan).
 
 **Diuji lokal:**
 - template `settings.gradle.kts` sungguhan → Kotlin `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`;

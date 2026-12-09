@@ -233,6 +233,27 @@ jobs:
           fi
           cd ..
           bash tools/patch_android.sh
+
+          # Bersihkan resource ber-kualifier tanpa versi dasar (penyebab lint
+          # MissingDefaultResource → build release gagal). Contoh nyata:
+          # drawable-night/splash_bg.png tanpa drawable/splash_bg.png.
+          RES="mobile/android/app/src/main/res"
+          for dir in "$RES"/drawable-*; do
+            [ -d "$dir" ] || continue
+            qualifier="$(basename "$dir")"
+            case "$qualifier" in
+              drawable-[mhx]*dpi) continue ;;  # density tidak butuh default
+            esac
+            for file in "$dir"/*.png "$dir"/*.xml; do
+              [ -f "$file" ] || continue
+              base="$RES/drawable/$(basename "$file")"
+              if [ ! -f "$base" ]; then
+                echo "::warning::$(basename "$file") hanya ada di $qualifier tanpa versi dasar — dihapus"
+                rm -f "$file"
+              fi
+            done
+          done
+
           # Tampilkan hasil penambalan agar versi nyata (SDK/Kotlin/Gradle)
           # terlihat di log — menghindari tebak-tebakan bila build gagal lagi.
           echo "--- ringkasan konfigurasi Android ---"
