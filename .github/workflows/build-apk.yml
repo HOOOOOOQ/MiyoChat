@@ -220,7 +220,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -s /tmp/server-test.log ] || [ -s /tmp/analyze.log ]; then
-            SOM="$( { tail -c 9000 /tmp/server-test.log; echo; echo "=== flutter analyze ==="; tail -c 9000 /tmp/analyze.log 2>/dev/null; } | base64 -w0)"
+            SOM="$( { tail -c 9000 /tmp/server-test.log; echo; echo "=== flutter analyze ==="; head -c 6000 /tmp/analyze.txt 2>/dev/null; tail -c 3000 /tmp/analyze.log 2>/dev/null; } | base64 -w0)"
           else
             SOM=""
           fi
@@ -280,18 +280,27 @@ jobs:
         run: |
           set -uo pipefail
           set +e
-          flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze.log
-          STATUS=${PIPESTATUS[0]}
+          # --write=FILE: daftar masalah dalam format terstruktur, sehingga
+          # penyebabnya terbaca walau log mentah Actions tidak bisa diunduh.
+          flutter analyze --no-fatal-infos --write=/tmp/analyze.txt > /tmp/analyze.log 2>&1
+          STATUS=$?
           set -e
+
+          # Tampilkan juga di log langkah (untuk pengguna yang membuka Actions).
+          cat /tmp/analyze.log
+          [ -f /tmp/analyze.txt ] && cat /tmp/analyze.txt
+
           {
             echo ""
             echo "---"
-            echo "### flutter analyze"
+            echo "### flutter analyze (exit $STATUS)"
             echo ""
             echo '```'
-            tail -80 /tmp/analyze.log
+            [ -f /tmp/analyze.txt ] && cat /tmp/analyze.txt
+            tail -40 /tmp/analyze.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
           exit "$STATUS"
 
       - name: flutter test
