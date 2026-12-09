@@ -479,7 +479,15 @@ BUKAN dengan menambah blok `android { }` kedua — dua blok akan saling menimpa
    (c) CI membersihkan resource ber-kualifier yang tidak punya versi dasar
    (density `-mdpi` dst. dikecualikan).
 
-7. **NDK tidak cocok** (`configured NDK 23.1`, plugin minta `27.0.12077973`).
+7. **`dark:` adalah parameter TIDAK VALID** untuk `flutter_native_splash` 2.4.x.
+   Output CI: *"The parameter "dark" was found ... but is not a valid parameter"*.
+   Perbaikan yang benar adalah menghapus `dark:`, bukan mengisinya — akar masalahnya
+   resource yatim dari `build_assets.sh` (lihat poin 6).
+
+8. **`mobile_scanner` 6.x dikompilasi dengan SDK 36**; `compileSdk 35` hanya
+   menghasilkan peringatan. Dinaikkan ke **36** (compileSdk & targetSdk).
+
+9. **NDK tidak cocok** (`configured NDK 23.1`, plugin minta `27.0.12077973`).
    NDK bersifat backward compatible → `patch_android.sh` menyetel **ndkVersion
    27.0.12077973** (dapat dikosongkan lewat env `NDK_VERSION=""`).
 

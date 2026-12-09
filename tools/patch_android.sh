@@ -35,8 +35,8 @@ command -v python3 >/dev/null 2>&1 || die "python3 wajib ada"
 APP_ID="com.miyochat.app"
 MIN_SDK="${MIN_SDK:-23}"
 # compileSdk/targetSdk: kamera (mobile_scanner 6.x → androidx.camera) butuh 35.
-COMPILE_SDK="${COMPILE_SDK:-35}"
-TARGET_SDK="${TARGET_SDK:-35}"
+COMPILE_SDK="${COMPILE_SDK:-36}"
+TARGET_SDK="${TARGET_SDK:-36}"
 # NDK: plugin (mobile_scanner, flutter_secure_storage, dll.) minta 27.x;
 # memakai versi tertinggi aman karena NDK bersifat backward compatible.
 # Kosongkan (NDK_VERSION="") untuk memakai ndkVersion bawaan Flutter.
