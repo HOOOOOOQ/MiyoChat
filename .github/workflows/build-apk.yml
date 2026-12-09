@@ -216,7 +216,8 @@ jobs:
 
       # ------------------------------------------------------- Project Android
       - name: Siapkan project Android (idempoten)
-        if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_apk) }}
+        # TIDAK digating PR: langkah ini membuat android/ + menambal
+        # manifest. Dulu di-skip → "No pubspec.yaml" & ikon/splash gagal.
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
