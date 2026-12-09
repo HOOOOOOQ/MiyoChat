@@ -59,15 +59,60 @@ has_google_services = pathlib.Path(app_dir, 'google-services.json').exists()
 # Hapus blok lama (idempoten) agar konfigurasi selalu mengikuti env terbaru.
 src = re.sub(rf"\n// >>> {marker}.*?// <<< {marker}\n", "\n", src, flags=re.S)
 
-if kts:
-    # SDK diubah DI TEMPAT, bukan lewat blok `android {}` kedua: dua blok
-    # android{} saling menimpa defaultConfig/buildTypes dan bisa menghapus
-    # setelan Flutter (ndkVersion, java 17, dll).
-    src = re.sub(r"\bcompileSdk\s*=\s*[^\n]+", f"compileSdk = {compile_sdk}", src, count=1)
-    src = re.sub(r"\btargetSdk\s*=\s*[^\n]+", f"targetSdk = {target_sdk}", src, count=1)
-    src = re.sub(r"\bminSdk\s*=\s*[^\n]+", f"minSdk = {min_sdk}", src, count=1)
-    src = re.sub(r'\bapplicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', src, count=1)
-    if "signingConfigs" not in src:
+# ---------------------------------------------------------------------------
+# SDK diubah PER BARIS di blok `android { }` asli — bukan dengan menambah blok
+# `android { }` kedua (dua blok saling menimpa defaultConfig/buildTypes).
+# Dua gaya template didukung:
+#   lama : compileSdkVersion flutter.compileSdkVersion
+#   baru : compileSdk = flutter.compileSdkVersion   (juga di Groovy modern)
+# ---------------------------------------------------------------------------
+SDK_TARGETS = [
+    (("compileSdkVersion", "compileSdk"), str(compile_sdk)),
+    (("targetSdkVersion", "targetSdk"), str(target_sdk)),
+    (("minSdkVersion", "minSdk"), str(min_sdk)),
+]
+
+lines = src.split("\n")
+changed = {}
+
+
+def rewrite_sdk_lines(lines):
+    out = []
+    for line in lines:
+        stripped = line.strip()
+        indent = line[: len(line) - len(line.lstrip())]
+        replaced = False
+        for keys, value in SDK_TARGETS:
+            for key in keys:
+                # Hanya baris yang DIAWALI nama kunci (mis. `compileSdk = ...`).
+                if re.match(rf"^{key}\b\s*(=|\s)\s*[^\n]*$", stripped):
+                    out.append(f"{indent}{key} = {value}" if kts else f"{indent}{key} {value}")
+                    changed[key] = changed.get(key, 0) + 1
+                    replaced = True
+                    break
+            if replaced:
+                break
+        if not replaced:
+            out.append(line)
+    return out
+
+
+src = "\n".join(rewrite_sdk_lines(lines))
+
+# applicationId: juga hanya pada baris yang diawali applicationId.
+src = re.sub(
+    r'(?m)^(\s*)applicationId\s*(=|)\s*"[^"]*"',
+    (lambda m: f'{m.group(1)}applicationId = "{app_id}"') if kts
+    else (lambda m: f'{m.group(1)}applicationId "{app_id}"'),
+    src,
+    count=1,
+)
+
+# ---------------------------------------------------------------------------
+# Signing: hanya ditambahkan bila blok signingConfigs belum ada.
+# ---------------------------------------------------------------------------
+if "signingConfigs" not in src:
+    if kts:
         block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
 import java.util.Properties
@@ -106,13 +151,7 @@ android {{
 """
         if has_google_services:
             block += 'apply(plugin = "com.google.gms.google-services")\n'
-        src = src.rstrip() + "\n" + block
-else:
-    src = re.sub(r"\bcompileSdkVersion\s+[^\n]+", f"compileSdkVersion {compile_sdk}", src, count=1)
-    src = re.sub(r"\btargetSdkVersion\s+[^\n]+", f"targetSdkVersion {target_sdk}", src, count=1)
-    src = re.sub(r"\bminSdkVersion\s+[^\n]+", f"minSdkVersion {min_sdk}", src, count=1)
-    src = re.sub(r'\bapplicationId\s+"[^"]*"', f'applicationId "{app_id}"', src, count=1)
-    if "signingConfigs" not in src:
+    else:
         block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
 def miyoKeyFile = rootProject.file("key.properties")
@@ -146,10 +185,10 @@ android {{
 """
         if has_google_services:
             block += 'apply plugin: "com.google.gms.google-services"\n'
-        src = src.rstrip() + "\n" + block
+    src = src.rstrip() + "\n" + block
 
 p.write_text(src)
-print(f"patched {path}")
+print(f"patched {path} (sdk diganti: {changed or 'TIDAK ADA — periksa template'})")
 PY
 }
 

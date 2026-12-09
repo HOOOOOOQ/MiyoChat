@@ -233,6 +233,13 @@ jobs:
           fi
           cd ..
           bash tools/patch_android.sh
+          # Tampilkan hasil penambalan agar versi nyata (SDK/Kotlin/Gradle)
+          # terlihat di log — menghindari tebak-tebakan bila build gagal lagi.
+          echo "--- ringkasan konfigurasi Android ---"
+          grep -nE "compileSdk|targetSdk|minSdk|ndkVersion|applicationId" \
+            mobile/android/app/build.gradle* 2>/dev/null | tail -12
+          grep -n "distributionUrl" mobile/android/gradle/wrapper/gradle-wrapper.properties 2>/dev/null
+          grep -nE "kotlin|com.android.application" mobile/android/settings.gradle* 2>/dev/null | tail -5
           # Render ulang aset agar drawable-*/ic_stat_miyo.png semua densitas terisi
           # (sebelumnya folder android/ belum ada sehingga dilewati).
           SKIP_FLUTTER=1 bash tools/build_assets.sh
