@@ -459,9 +459,19 @@ Dua sebab berlapis:
    menaikkan `distributionUrl` di `gradle/wrapper/gradle-wrapper.properties`
    (default **8.9**, env `GRADLE_VERSION`).
 
-**Diuji lokal:** fungsi penambal versi dijalankan pada template `settings.gradle.kts`
-sungguhan — `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`; dan pada
-`gradle-wrapper.properties` tiruan — `gradle-8.3-all.zip → gradle-8.9-all.zip`.
+5. **`compileSdk 34` terlalu rendah.** Dependensi kamera (`mobile_scanner` 6.x →
+   `androidx.camera` 1.4, `featurecombinationquery` 1.5) menuntut **35**. Naik ke
+   **compileSdk/targetSdk 35**, minSdk tetap 23.
+
+**Catatan desain penambalan:** SDK diubah **di tempat** pada blok `android { }` asli,
+BUKAN dengan menambah blok `android { }` kedua — dua blok akan saling menimpa
+`defaultConfig`/`buildTypes` dan menghapus setelan Flutter (ndkVersion, Java 17).
+
+**Diuji lokal:**
+- template `settings.gradle.kts` sungguhan → Kotlin `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`;
+- `gradle-wrapper.properties` → `gradle-8.3-all.zip → gradle-8.9-all.zip`;
+- template `app/build.gradle.kts` & `app/build.gradle` → `compileSdk 35`, `targetSdk 35`,
+  `applicationId` benar, dan **idempoten** (dijalankan 2× hasilnya sama).
 
 ## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 

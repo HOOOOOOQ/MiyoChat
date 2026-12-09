@@ -33,7 +33,10 @@ die()  { printf '\033[1;31m[android][err]\033[0m %s\n' "$*" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || die "python3 wajib ada"
 
 APP_ID="com.miyochat.app"
-MIN_SDK="23"
+MIN_SDK="${MIN_SDK:-23}"
+# compileSdk/targetSdk: kamera (mobile_scanner 6.x → androidx.camera) butuh 35.
+COMPILE_SDK="${COMPILE_SDK:-35}"
+TARGET_SDK="${TARGET_SDK:-35}"
 MARKER="miyochat-patch"
 
 log "mematch: $ANDROID_DIR"
@@ -44,10 +47,10 @@ log "mematch: $ANDROID_DIR"
 patch_gradle() {
   local file="$1"
   [ -f "$file" ] || return 0
-  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" <<'PY'
-import os, sys, re, pathlib
+  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" "$COMPILE_SDK" "$TARGET_SDK" <<'PY'
+import sys, re, pathlib
 
-path, app_id, min_sdk, marker, app_dir = sys.argv[1:6]
+path, app_id, min_sdk, marker, app_dir, compile_sdk, target_sdk = sys.argv[1:8]
 p = pathlib.Path(path)
 src = p.read_text()
 kts = path.endswith('.kts')
@@ -57,10 +60,16 @@ has_google_services = pathlib.Path(app_dir, 'google-services.json').exists()
 src = re.sub(rf"\n// >>> {marker}.*?// <<< {marker}\n", "\n", src, flags=re.S)
 
 if kts:
-    block = f"""
+    # SDK diubah DI TEMPAT, bukan lewat blok `android {}` kedua: dua blok
+    # android{} saling menimpa defaultConfig/buildTypes dan bisa menghapus
+    # setelan Flutter (ndkVersion, java 17, dll).
+    src = re.sub(r"\bcompileSdk\s*=\s*[^\n]+", f"compileSdk = {compile_sdk}", src, count=1)
+    src = re.sub(r"\btargetSdk\s*=\s*[^\n]+", f"targetSdk = {target_sdk}", src, count=1)
+    src = re.sub(r"\bminSdk\s*=\s*[^\n]+", f"minSdk = {min_sdk}", src, count=1)
+    src = re.sub(r'\bapplicationId\s*=\s*"[^"]*"', f'applicationId = "{app_id}"', src, count=1)
+    if "signingConfigs" not in src:
+        block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
-// Import harus berada di awal file Gradle; bila baris ini muncul di tengah,
-// tools/patch_android.sh akan memindahkannya otomatis.
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -71,13 +80,9 @@ if (miyoKeyFile.exists()) {{
 }}
 
 android {{
-    defaultConfig {{
-        applicationId = "{app_id}"
-        minSdk = {min_sdk}
-    }}
     signingConfigs {{
-        // always() + guard: bila key.properties tidak ada, release tetap
-        // bisa dibangun (Flutter memakai debug signing sebagai fallback).
+        // Guard: bila key.properties tidak ada, build tetap memakai debug
+        // signing (APK terbentuk, hanya belum siap rilis).
         create("release") {{
             if (miyoKeyFile.exists()) {{
                 keyAlias = miyoKeyProps["keyAlias"] as String
@@ -97,11 +102,18 @@ android {{
         }}
     }}
 }}
+// <<< {marker}
 """
-    if has_google_services:
-        block += 'apply(plugin = "com.google.gms.google-services")\n'
+        if has_google_services:
+            block += 'apply(plugin = "com.google.gms.google-services")\n'
+        src = src.rstrip() + "\n" + block
 else:
-    block = f"""
+    src = re.sub(r"\bcompileSdkVersion\s+[^\n]+", f"compileSdkVersion {compile_sdk}", src, count=1)
+    src = re.sub(r"\btargetSdkVersion\s+[^\n]+", f"targetSdkVersion {target_sdk}", src, count=1)
+    src = re.sub(r"\bminSdkVersion\s+[^\n]+", f"minSdkVersion {min_sdk}", src, count=1)
+    src = re.sub(r'\bapplicationId\s+"[^"]*"', f'applicationId "{app_id}"', src, count=1)
+    if "signingConfigs" not in src:
+        block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
 def miyoKeyFile = rootProject.file("key.properties")
 def miyoKeyProps = new Properties()
@@ -110,13 +122,7 @@ if (miyoKeyFile.exists()) {{
 }}
 
 android {{
-    defaultConfig {{
-        applicationId "{app_id}"
-        minSdkVersion {min_sdk}
-    }}
     signingConfigs {{
-        // always(): blok signging selalu ada; guard melindungi saat key.properties
-        // belum diisi sehingga build debug-only tetap berjalan.
         create("release") {{
             if (miyoKeyFile.exists()) {{
                 keyAlias miyoKeyProps["keyAlias"]
@@ -128,8 +134,6 @@ android {{
     }}
     buildTypes {{
         release {{
-            // Gunakan kunci release bila tersedia; jika tidak, biarkan Gradle
-            // memakai default (workflow akan memberi peringatan + SHA-1 debug).
             if (miyoKeyFile.exists()) {{
                 signingConfig signingConfigs.release
             }}
@@ -138,12 +142,13 @@ android {{
         }}
     }}
 }}
+// <<< {marker}
 """
-    if has_google_services:
-        block += "apply plugin: 'com.google.gms.google-services'\n"
+        if has_google_services:
+            block += 'apply plugin: "com.google.gms.google-services"\n'
+        src = src.rstrip() + "\n" + block
 
-block += f"// <<< {marker}\n"
-p.write_text(src.rstrip() + "\n" + block)
+p.write_text(src)
 print(f"patched {path}")
 PY
 }
