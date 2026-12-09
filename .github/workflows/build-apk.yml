@@ -301,6 +301,7 @@ jobs:
         run: |
           set -uo pipefail
           set +e
+          cd mobile   # WAJIB: langkah ini tanpa working-directory
           # Log lengkap disimpan agar penyebab gagal terbaca dari ci-logs
           # (log mentah Actions tidak bisa diunduh dari lingkungan terbatas).
           flutter build apk --release \
