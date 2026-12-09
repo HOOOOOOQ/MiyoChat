@@ -23,25 +23,28 @@ def ratio(fg: str, bg: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 # (label, foreground, background, ambang)
+# (label, foreground, background, ambang)
+# Catatan: untuk aset bergradien (banner/OG/splash) nilai di sini adalah
+# ringkasan; pengukuran yang mengikat ada di tools/check-brand-pixels.cjs
+# yang memindai piksel render.
 CHECKS = [
-    # banner.svg — panel gelap solid
-    ('banner wordmark (84px bold)',      '#FFFFFF', '#241242', 3.0),
-    ('banner subtitle (25px)',           '#D9CCFF', '#241242', 4.5),
-    ('banner pill E2EE (15px)',          '#F3E9FF', '#241242', 4.5),
-    ('banner pill FLUTTER+WEB (15px)',   '#F3E9FF', '#241242', 4.5),
-    ('banner panel vs latar gradien',    '#241242', '#9F6BFF', 3.0),
+    # banner.svg — panel gelap di belakang teks
+    ('banner wordmark (96px bold)',      '#FFFFFF', '#1953BE', 3.0),
+    ('banner subtitle (24px)',           '#E7DBFF', '#0B2B9C', 4.5),
+    ('banner E2EE (19px)',               '#C9B6FF', '#0D39AC', 4.5),
+    ('banner FLUTTER + WEB (19px)',      '#9FD8FF', '#0B2C9E', 4.5),
     # og-banner.svg
-    ('og wordmark (96px bold)',          '#FFFFFF', '#241242', 3.0),
-    ('og tagline (28px)',                '#D9CCFF', '#241242', 4.5),
-    ('og badge teks (17px)',             '#F3E9FF', '#2C1750', 4.5),
-    # splash.svg — latar di sini gradien, jadi kasus terburuknya diukur
-    # langsung dari piksel render (tools/scan-splash.cjs). Warna di bawah
-    # adalah sampel terburuk yang benar-benar muncul di area teks.
-    ('splash wordmark (86px bold)',      '#FFFFFF', '#6342A5', 3.0),
-    ('splash tagline (26px)',            '#D9CCFF', '#4C2F83', 4.5),
-    # logo-horizontal.svg
-    ('horizontal wordmark solid',        '#1E1440', '#FFFFFF', 4.5),
+    ('og wordmark (86px bold)',          '#FFFFFF', '#464891', 3.0),
+    ('og tagline (23px)',                '#E3D4FF', '#0D3AAA', 4.5),
+    # splash.svg — kasus terburuk dari scan piksel
+    ('splash wordmark (86px bold)',      '#FFFFFF', '#513488', 3.0),
+    ('splash tagline (26px)',            '#D9CCFF', '#3F276D', 4.5),
+    # logo-horizontal.svg — latar putih terang
+    ('horizontal wordmark solid',        '#160E38', '#FFFFFF', 4.5),
     ('horizontal tagline',               '#4B3A73', '#FFFFFF', 4.5),
+    # mark: mata vs isi gelembung (harus terlihat)
+    ('mata vs isi gelembung',            '#FFFFFF', '#1B31BF', 3.0),
+    ('mata vs isi gelembung (kanan)',    '#E2DCFE', '#1450DC', 3.0),
 ]
 
 def main() -> int:

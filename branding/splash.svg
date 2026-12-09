@@ -1,49 +1,98 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400" role="img" aria-label="MiyoChat splash screen">
   <title>MiyoChat — splash</title>
+  <!-- Splash screen. Mark (gelembung + dua mata) dari logo-icon.svg, tile
+       kaca di tengah, teks putih di area gradien yang sengaja DIGELAPKAN
+       agar kontras teks tetap >= 4.5:1 (lihat tools/scan-splash.cjs). -->
   <defs>
-    <!-- Bagian tengah-bawah dibuat gradien GELAP: teks putih di atas ungu
-         terang hanya mencapai 3.4-3.7:1 (gagal WCAG AA). Uji piksel nyata
-         lihat tools/check-brand-contrast.py + tools/scan-splash.cjs. -->
     <linearGradient id="sp-bg" x1="0" y1="0" x2="1080" y2="2400" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FFB3D1"/>
-      <stop offset="0.26" stop-color="#A78BFA"/>
-      <stop offset="0.44" stop-color="#6D3FC9"/>
-      <stop offset="0.56" stop-color="#3A1F6E"/>
-      <stop offset="0.68" stop-color="#241242"/>
+      <stop offset="0.24" stop-color="#B06BF0"/>
+      <stop offset="0.40" stop-color="#6D3FC9"/>
+      <stop offset="0.52" stop-color="#3A1F6E"/>
+      <stop offset="0.64" stop-color="#241242"/>
       <stop offset="1" stop-color="#2A1B57"/>
     </linearGradient>
     <linearGradient id="sp-tile" x1="340" y1="880" x2="740" y2="1280" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B44FF8"/>
+      <stop offset="0.18" stop-color="#8B37F0"/>
+      <stop offset="0.44" stop-color="#4E22CE"/>
+      <stop offset="0.72" stop-color="#1743C8"/>
+      <stop offset="0.90" stop-color="#1573E8"/>
+      <stop offset="1" stop-color="#4FBEFF"/>
+    </linearGradient>
+    <linearGradient id="sp-bubble" x1="220" y1="280" x2="800" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8B3CFB"/>
+      <stop offset="0.26" stop-color="#4C30E4"/>
+      <stop offset="0.54" stop-color="#1E38CE"/>
+      <stop offset="0.80" stop-color="#1758EC"/>
+      <stop offset="1" stop-color="#3FA4FF"/>
+    </linearGradient>
+    <linearGradient id="sp-rim" x1="512" y1="256" x2="512" y2="772" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.48" stop-color="#DCEDFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#A6D6FF" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="sp-eye" x1="380" y1="440" x2="470" y2="540" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#F1E9FF"/>
+      <stop offset="1" stop-color="#CBD7FF"/>
     </linearGradient>
-    <linearGradient id="sp-mark" x1="470" y1="980" x2="620" y2="1110" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#EC4899"/>
-      <stop offset="0.55" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
-    </linearGradient>
-    <radialGradient id="sp-glow" cx="0" cy="0" r="1" gradientTransform="translate(400 700) rotate(50) scale(900)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
+    <radialGradient id="sp-glow" cx="0" cy="0" r="1" gradientTransform="translate(380 700) rotate(50) scale(900)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
-    <filter id="sp-shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#1B0F3A" flood-opacity="0.34"/>
+    <filter id="sp-blur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="9"/>
     </filter>
+    <filter id="sp-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#10052E" flood-opacity="0.50"/>
+    </filter>
+    <clipPath id="sp-bubble-clip">
+      <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"/>
+    </clipPath>
   </defs>
 
+  <!-- Latar -->
   <rect width="1080" height="2400" fill="url(#sp-bg)"/>
   <rect width="1080" height="2400" fill="url(#sp-glow)"/>
   <circle cx="900" cy="360" r="150" fill="#FFFFFF" opacity="0.10"/>
   <circle cx="150" cy="2000" r="190" fill="#FFFFFF" opacity="0.08"/>
 
-  <g filter="url(#sp-shadow)">
-    <rect x="340" y="880" width="400" height="400" rx="110" fill="url(#sp-tile)"/>
+  <!-- ============ Tile + mark (mark induk, skala 0.42) ============ -->
+  <g transform="translate(325 841) scale(0.42)" filter="url(#sp-shadow)">
+    <rect x="62" y="62" width="900" height="900" rx="200" fill="url(#sp-tile)"/>
   </g>
-  <!-- Mark diskalakan dari geometri logo-icon.svg (0.42), dipusatkan di tile -->
   <g transform="translate(325 841) scale(0.42)">
-    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
-    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#sp-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    <clipPath id="sp-tile-clip"><rect x="62" y="62" width="900" height="900" rx="200"/></clipPath>
+    <g clip-path="url(#sp-tile-clip)">
+      <path d="M 62 540 L 540 62 L 962 62 L 962 220 L 220 962 L 62 962 Z" fill="#FFFFFF" opacity="0.14"/>
+      <ellipse cx="225" cy="190" rx="310" ry="230" fill="#FFFFFF" opacity="0.16" transform="rotate(-26 225 190)"/>
+      <ellipse cx="915" cy="905" rx="290" ry="220" fill="#8FDCFF" opacity="0.22" transform="rotate(-26 915 905)"/>
+      <rect x="62" y="62" width="900" height="900" rx="200" fill="none"
+            stroke="#FFFFFF" stroke-width="34" stroke-opacity="0.5" filter="url(#sp-blur)"/>
+    </g>
+    <rect x="66" y="66" width="892" height="892" rx="196" fill="none"
+          stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3"/>
+
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="url(#sp-bubble)"/>
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="none" stroke="url(#sp-rim)" stroke-width="26" stroke-linejoin="round"
+          filter="url(#sp-blur)" clip-path="url(#sp-bubble-clip)"/>
+    <g clip-path="url(#sp-bubble-clip)">
+      <path d="M 240 360 C 310 292 400 258 520 250 C 650 242 760 276 840 340"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="34" stroke-linecap="round"/>
+      <ellipse cx="330" cy="330" rx="120" ry="85" fill="#FFFFFF" opacity="0.50"
+               transform="rotate(-32 330 330)" filter="url(#sp-blur)"/>
+    </g>
+    <circle cx="428" cy="491" r="63" fill="url(#sp-eye)"/>
+    <circle cx="618" cy="492" r="61" fill="url(#sp-eye)"/>
+    <ellipse cx="406" cy="468" rx="24" ry="18" fill="#FFFFFF" opacity="0.95" transform="rotate(-22 406 468)"/>
+    <ellipse cx="597" cy="470" rx="22" ry="17" fill="#FFFFFF" opacity="0.92" transform="rotate(-22 597 470)"/>
   </g>
 
-  <text x="540" y="1408" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
-  <text x="540" y="1468" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="5" fill="#D9CCFF">CHAT, SIMPLY.</text>
+  <!-- Teks -->
+  <g font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="540" y="1408" font-size="86" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
+    <text x="540" y="1468" font-size="26" font-weight="500" letter-spacing="5" fill="#D9CCFF">CHAT, SIMPLY.</text>
+  </g>
 </svg>

@@ -61,7 +61,7 @@ tools/               build_assets.sh, patch_android.sh, gen-keystore.sh,
 server/              Express + ws + Mongoose, tes node:test
 web/                 Next.js 15 App Router
 mobile/              Flutter (android/ dibuat oleh CI)
-docs/                API, WEBSOCKET, DEPLOYMENT, E2EE, DECISIONS, APK, SETUP-CHECKLIST
+docs/                API, WEBSOCKET, DEPLOYMENT, E2EE, DECISIONS, APK, SECRETS, SETUP-CHECKLIST
 .github/workflows/   setup-keystore.yml, build-apk.yml
 ```
 
@@ -95,6 +95,7 @@ Untuk build APK + SHA-1 Google Sign-In, ikuti **[docs/SETUP-CHECKLIST.md](docs/S
 | [docs/WEBSOCKET.md](docs/WEBSOCKET.md) | Protokol realtime, auth pesan pertama, status |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Pterodactyl, Vercel, MongoDB, reverse proxy |
 | [docs/E2EE.md](docs/E2EE.md) | Skema kripto + **batasan jujur** |
+| [docs/SECRETS.md](docs/SECRETS.md) | **Semua** secret/variable GitHub, env server & Vercel |
 | [docs/APK.md](docs/APK.md) | Keystore, SHA-1/SHA-256, signing, troubleshooting |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Keputusan teknis & alasannya |
 

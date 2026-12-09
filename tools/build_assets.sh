@@ -177,5 +177,16 @@ if [ -f "$ROOT/tools/check-contrast.py" ]; then
   fi
 fi
 
+# Kontras teks pada ASET BRAND diukur dari piksel render (bukan dari stop
+# gradien). Ini menangkap kasus seperti banner lama yang "aman" di atas
+# gradien tetapi 1.5:1 di piksel nyata karena tertimpa pita/tile.
+if [ -f "$ROOT/tools/check-brand-pixels.cjs" ] && [ -d "$ROOT/tools/render/node_modules/sharp" ]; then
+  if node "$ROOT/tools/check-brand-pixels.cjs" >/dev/null 2>&1; then
+    log "kontras teks banner/OG/splash: lolos (diukur dari piksel)"
+  else
+    warn "teks banner/OG/splash ada di bawah ambang — jalankan: node tools/check-brand-pixels.cjs"
+  fi
+fi
+
 log "selesai. Ringkasan aset:"
 find "$OUT" "$MOBILE/assets/icon" "$WEB/public" -maxdepth 1 -type f \( -name '*.png' -o -name '*.ico' \) 2>/dev/null | sort | sed 's/^/  /'

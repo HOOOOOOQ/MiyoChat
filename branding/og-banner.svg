@@ -1,67 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="MiyoChat Open Graph banner">
-  <title>MiyoChat — OG banner 1200x630</title>
-  <!-- Mark digambar dari geometri logo-icon.svg (transform scale) agar identik. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="MiyoChat — Open Graph image">
+  <title>MiyoChat — OG image 1200x630</title>
+  <!-- OG image untuk web & README. Mark dari logo-icon.svg (gelembung + dua
+       mata), latar ungu→biru tua dengan pita kaca, teks putih bercahaya. -->
   <defs>
     <linearGradient id="og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#1A1033"/>
-      <stop offset="0.52" stop-color="#2B1B54"/>
-      <stop offset="1" stop-color="#122A5C"/>
+      <stop offset="0" stop-color="#6D10B8"/>
+      <stop offset="0.24" stop-color="#3E0D96"/>
+      <stop offset="0.50" stop-color="#101872"/>
+      <stop offset="0.76" stop-color="#0A2A96"/>
+      <stop offset="1" stop-color="#1560D8"/>
     </linearGradient>
-    <linearGradient id="og-orbit" x1="120" y1="80" x2="1080" y2="600" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF9EC4"/>
-      <stop offset="0.5" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <linearGradient id="og-ribbon" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E879FF" stop-opacity="0.28"/>
+      <stop offset="0.38" stop-color="#8B5CF6" stop-opacity="0.08"/>
+      <stop offset="0.72" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#A5F3FC" stop-opacity="0.24"/>
     </linearGradient>
-    <linearGradient id="og-tile" x1="446" y1="150" x2="754" y2="458" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF9EC4"/>
-      <stop offset="0.48" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <linearGradient id="og-bubble" x1="220" y1="280" x2="800" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7E2DEE"/>
+      <stop offset="0.26" stop-color="#4226D6"/>
+      <stop offset="0.54" stop-color="#1B31BF"/>
+      <stop offset="0.80" stop-color="#1450DC"/>
+      <stop offset="1" stop-color="#2E96FF"/>
     </linearGradient>
-    <linearGradient id="og-mark" x1="392" y1="430" x2="632" y2="590" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#EC4899"/>
-      <stop offset="0.55" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <linearGradient id="og-rim" x1="512" y1="256" x2="512" y2="772" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="0.48" stop-color="#D6E7FF" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#8CC8FF" stop-opacity="0.72"/>
     </linearGradient>
-    <linearGradient id="og-accent" x1="452" y1="520" x2="748" y2="520" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF9EC4"/>
-      <stop offset="0.5" stop-color="#B794FF"/>
-      <stop offset="1" stop-color="#60A5FA"/>
-    </linearGradient>
-    <radialGradient id="og-glow" cx="0" cy="0" r="1" gradientTransform="translate(600 300) rotate(90) scale(420)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.40"/>
-      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    <radialGradient id="og-eye" cx="0" cy="0" r="1" gradientTransform="translate(418 482) scale(90)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.42" stop-color="#E2DCFE"/>
+      <stop offset="1" stop-color="#A3B6F4"/>
     </radialGradient>
-    <filter id="og-shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#05010F" flood-opacity="0.55"/>
+    <radialGradient id="og-halo" cx="0" cy="0" r="1" gradientTransform="translate(600 315) scale(560 330)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#08072E" stop-opacity="0.70"/>
+      <stop offset="0.60" stop-color="#08072E" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#08072E" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="og-blur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="11"/>
     </filter>
+    <filter id="og-soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <filter id="og-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="26" flood-color="#08032A" flood-opacity="0.60"/>
+    </filter>
+    <clipPath id="og-bubble-clip">
+      <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"/>
+    </clipPath>
   </defs>
 
   <rect width="1200" height="630" fill="url(#og-bg)"/>
-  <rect width="1200" height="630" fill="url(#og-glow)"/>
+  <g filter="url(#og-soft)">
+    <path d="M -80 300 C 160 180 360 420 620 380 C 880 340 1020 160 1280 190 L 1280 380 C 1020 350 880 530 620 560 C 360 590 160 380 -80 470 Z"
+          fill="url(#og-ribbon)"/>
+  </g>
+  <path d="M -80 300 C 160 180 360 420 560 390"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="4"/>
+  <path d="M -80 470 C 160 380 300 520 430 540"
+        fill="none" stroke="#BFE9FF" stroke-opacity="0.32" stroke-width="4"/>
+  <circle cx="130" cy="600" r="120" fill="#7DD3FC" opacity="0.14"/>
+  <circle cx="1120" cy="90" r="150" fill="#C084FC" opacity="0.16"/>
+  <rect width="1200" height="630" fill="url(#og-halo)"/>
+  <!-- Panel gelap tambahan di blok teks bawah: uji piksel menunjukkan teks
+       putih di atas pita biru hanya 1.48:1 tanpa ini. -->
+  <ellipse cx="600" cy="545" rx="460" ry="140" fill="url(#og-halo)"/>
 
-  <!-- Orb & garis dekoratif -->
-  <circle cx="1020" cy="120" r="180" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.55"/>
-  <circle cx="1020" cy="120" r="120" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.35"/>
-  <circle cx="150" cy="560" r="140" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.35"/>
-  <g fill="#FFFFFF" opacity="0.55">
-    <circle cx="180" cy="120" r="3"/>
-    <circle cx="260" cy="88" r="2"/>
-    <circle cx="960" cy="470" r="3"/>
-    <circle cx="1060" cy="420" r="2"/>
-    <circle cx="700" cy="96" r="2"/>
-    <circle cx="420" cy="540" r="2.5"/>
+  <!-- ============ Tile + mark (mark induk, skala 0.46) ============ -->
+  <g transform="translate(474 58) scale(0.38)" filter="url(#og-shadow)">
+    <rect x="62" y="62" width="900" height="900" rx="200" fill="#171B96"/>
+  </g>
+  <g transform="translate(474 58) scale(0.38)">
+    <clipPath id="og-tile-clip"><rect x="62" y="62" width="900" height="900" rx="200"/></clipPath>
+    <g clip-path="url(#og-tile-clip)">
+      <rect x="62" y="62" width="900" height="900" fill="url(#og-bg)"/>
+      <rect x="62" y="62" width="900" height="900" fill="url(#og-ribbon)" opacity="0.5"/>
+      <rect x="62" y="62" width="900" height="900" rx="200" fill="none"
+            stroke="#FFFFFF" stroke-width="34" stroke-opacity="0.5" filter="url(#og-blur)"/>
+    </g>
+    <rect x="66" y="66" width="892" height="892" rx="196" fill="none"
+          stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3"/>
+
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="url(#og-bubble)"/>
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="none" stroke="url(#og-rim)" stroke-width="26" stroke-linejoin="round"
+          filter="url(#og-blur)" clip-path="url(#og-bubble-clip)"/>
+    <g clip-path="url(#og-bubble-clip)">
+      <path d="M 240 360 C 310 292 400 258 520 250 C 650 242 760 276 840 340"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="34" stroke-linecap="round"/>
+      <ellipse cx="330" cy="330" rx="120" ry="85" fill="#FFFFFF" opacity="0.50"
+               transform="rotate(-32 330 330)" filter="url(#og-blur)"/>
+    </g>
+    <circle cx="428" cy="491" r="63" fill="url(#og-eye)"/>
+    <circle cx="618" cy="492" r="61" fill="url(#og-eye)"/>
+    <ellipse cx="406" cy="468" rx="24" ry="18" fill="#FFFFFF" opacity="0.9" transform="rotate(-22 406 468)"/>
+    <ellipse cx="597" cy="470" rx="22" ry="17" fill="#FFFFFF" opacity="0.88" transform="rotate(-22 597 470)"/>
   </g>
 
-  <!-- App tile + mark (skala 0.38 dari geometri induk) -->
-  <g filter="url(#og-shadow)">
-    <rect x="446" y="140" width="308" height="308" rx="82" fill="url(#og-tile)"/>
+  <!-- ============================= Teks ============================= -->
+  <g font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="600" y="552" font-size="86" font-weight="700" letter-spacing="-2"
+          fill="#08072E" opacity="0.55" stroke="#08072E" stroke-opacity="0.4"
+          stroke-width="11" stroke-linejoin="round">MiyoChat</text>
+    <text x="600" y="552" font-size="86" font-weight="700" letter-spacing="-2"
+          fill="#FFFFFF">MiyoChat</text>
+    <!-- garis aksen di bawah wordmark -->
+    <rect x="480" y="572" width="240" height="7" rx="3.5" fill="#C084FC"/>
+    <rect x="480" y="572" width="240" height="7" rx="3.5" fill="url(#og-ribbon)"/>
+    <text x="600" y="608" font-size="23" font-weight="500" letter-spacing="5"
+          fill="#0A0730" opacity="0.5" stroke="#0A0730" stroke-opacity="0.4"
+          stroke-width="6" stroke-linejoin="round">CHAT, SIMPLY. END-TO-END ENCRYPTED.</text>
+    <text x="600" y="608" font-size="23" font-weight="500" letter-spacing="5"
+          fill="#E3D4FF">CHAT, SIMPLY. END-TO-END ENCRYPTED.</text>
   </g>
-  <g transform="translate(427.6 113.6) scale(0.38)">
-    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF" fill-opacity="0.97"/>
-    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#og-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-
-  <text x="600" y="536" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
-  <rect x="452" y="556" width="296" height="5" rx="2.5" fill="url(#og-accent)"/>
-  <text x="600" y="598" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="23" font-weight="500" letter-spacing="3" fill="#CDBDFF">CHAT, SIMPLY. END-TO-END ENCRYPTED.</text>
 </svg>

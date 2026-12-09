@@ -248,3 +248,68 @@ atas `#8B5CF6` hanya **3.43:1** (diukur langsung dari piksel render).
 **Penting saat mengukur:** render SVG dengan `density: 72` agar 1 satuan viewBox = 1 piksel.
 Dengan `density: 96` hasilnya 1440×3200 dan koordinat sampel meleset 1.33× (sempat
 menghasilkan bacaan latar `#ffffff` yang menyesatkan).
+
+## D21 — Mark baru: gelembung + dua mata (glassmorphism), diekstrak dari desain
+
+**Perubahan:** mark lama (huruf "M" di dalam gelembung) diganti gelembung kaca dengan
+**dua mata**. Semua aset diturunkan dari satu mark induk di `branding/logo-icon.svg`.
+
+**Cara geometri didapat (supaya bisa diulang):**
+1. Kontur gelembung diekstrak dari render 1254px dengan **flood fill** dari pusat gelembung.
+   Mata yang terang harus "ditambal" dulu, kalau tidak flood fill bocor melewatinya
+   (percobaan pertama menghasilkan kontur berbentuk jam pasir).
+2. Kontur (36 titik @10°) dihaluskan **Catmull-Rom → cubic Bezier**, lalu dipetakan ke
+   viewBox 1024 dengan skala `900/1093` (tile sumber x 80..1173 → tile SVG 62..962).
+3. Hasilnya: gelembung bbox `190..829 × 256..768`, mata r=63 di `(428,491)` dan `(618,492)`.
+
+**Kenapa diekstrak, bukan digambar tangan:** gambar tangan menghasilkan bentuk yang
+"hampir mirip" — meleset beberapa persen di setiap aset. Ekstraksi + pemetaan membuat semua
+turunan memakai angka yang sama, jadi ikon di banner, splash, dan launcher benar-benar identik.
+
+**Efek kaca dibuat tanpa gradient mesh** (SVG tidak punya): rim = garis tebal + `feGaussianBlur`
+di-clip ke dalam bentuk gelembung, ditambah specular ellipse yang di-blur. Pada ukuran 16–48px
+efek ini hilang sendiri, jadi favicon memakai versi full-bleed yang lebih sederhana.
+
+## D22 — Kontras aset brand diukur dari PIKEL, bukan dari stop gradien
+
+**Masalah:** banner baru dinyatakan "aman" oleh `check-brand-contrast.py`, tetapi pengukuran
+piksel menunjukkan teks putih hanya **1.0–2.6:1** — praktis tak terbaca. Penyebabnya bukan
+gradien, melainkan **elemen lain yang menimpa area teks**:
+
+| Penimpa | Akibat |
+|---|---|
+| Tile ikon menjulur sampai huruf "M" | kontras 1.43:1 di sudut wordmark |
+| Garis tepi pita (`stroke` putih) melintasi teks | luminans latar 0.62 → 2.62:1 |
+| Pita kaca terang di kanan banner | 1.71–2.14:1 |
+
+**Keputusan:** dibuat `tools/check-brand-pixels.cjs`. Cara kerjanya:
+1. Hapus `<text>` **beserta halo/panel-nya** (halo adalah bagian teks; kalau ikut terukur,
+   hasilnya "aman" palsu — kesalahan ini sempat terjadi dan menyembunyikan masalah nyata).
+2. Render pada `density: 72` supaya 1 satuan viewBox = 1 piksel.
+3. Pindai tiap kotak teks, ambil latar yang rasionya **terkecil** terhadap warna teks.
+
+Skrip ini dijalankan otomatis di akhir `tools/build_assets.sh` dan di CI. Ambang: 3.0 untuk
+teks besar, 4.5 untuk teks biasa.
+
+**Perbaikan yang dihasilkan:** tile diperkecil & digeser agar tidak menyentuh teks, garis pita
+dipendekkan (hanya di sisi kiri), pita diredupkan, dan panel gelap lembut ditambahkan di
+belakang teks. Hasil akhir: banner 5.29–8.68:1, OG 6.87–8.09:1, splash 8.15–9.56:1.
+
+## D23 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
+
+**Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah
+menjalankan gerbang kualitas, dan APK baru hanya muncul **setelah** merge.
+
+**Keputusan:** tambah pemicu `pull_request` untuk `main`. Langkah yang membutuhkan secrets
+keystore dan `android/` diberi kondisi:
+
+```yaml
+if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_apk) }}
+```
+
+Alasan: PR (terutama dari fork) tidak boleh memakai secrets keystore, dan QC tetap berjalan
+(tes server, aset, `flutter analyze`, `flutter test`). Build APK penuh tetap eksklusif untuk
+push ke `main` dan `workflow_dispatch`.
+
+`workflow_dispatch` juga mendapat input `google_web_client_id` dan `build_apk` (boolean),
+sehingga APK bisa dibangun ulang dengan Client ID berbeda tanpa mengubah Variables.

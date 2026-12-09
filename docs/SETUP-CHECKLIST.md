@@ -116,6 +116,8 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 ## 5. Simpan keystore ke Secrets, hapus artifact
 
+> Rujukan lengkap semua secret/variable: [`docs/SECRETS.md`](SECRETS.md).
+
 **Selesai bila:** 4 secret ada, artifact sudah dihapus.
 
 1. Unduh artifact **keystore-SIMPAN-LALU-HAPUS** dari run langkah 2 (di halaman run →
@@ -128,9 +130,17 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
    | `KEYSTORE_BASE64` | isi `keystore-base64.txt` (satu baris, tanpa spasi/enter) |
    | `KEYSTORE_PASSWORD` | dari `passwords.txt` |
    | `KEY_ALIAS` | `miyochat` |
-   | `KEY_PASSWORD` | dari `passwords.txt` |
+   | `KEY_PASSWORD` | **HARUS SAMA PERSIS** dengan `KEYSTORE_PASSWORD` — lihat catatan di bawah |
    | `GOOGLE_SERVICES_JSON_BASE64` | base64 `google-services.json` (opsional, untuk FCM) |
    | `FIREBASE_SERVICE_ACCOUNT_BASE64` | base64 service account (khusus server, opsional) |
+
+   > ⚠️ **`KEY_PASSWORD` harus sama dengan `KEYSTORE_PASSWORD`.**
+   > Log Setup Keystore menampilkan: `Different store and key passwords not supported
+   > for PKCS12 Keystores. Ignoring user-specified keypass value.`
+   > Artinya keytool **mengabaikan** `-keypass` dan memakai password store. Kalau Anda mengisi
+   > `KEY_PASSWORD` dengan nilai berbeda, penandatanganan APK akan gagal dengan
+   > `Given final block not properly padded` atau `Cannot recover key`.
+   > Cukup salin nilai yang sama ke dua secret tersebut.
 
 4. **Hapus artifact**: halaman run → Artifacts → ikon 🗑. (Retention otomatis 1 hari.)
 5. Simpan salinan `miyochat-release.jks` + password di password manager. Kehilangan = tidak bisa
@@ -191,6 +201,8 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 ---
 
 ## 8. Isi secrets/vars API_BASE_URL, WS_BASE_URL, GOOGLE_WEB_CLIENT_ID
+
+> Rujukan lengkap: [`docs/SECRETS.md`](SECRETS.md).
 
 **Selesai bila:** `Build APK` membaca nilai yang benar (lihat log "API_BASE_URL = …").
 

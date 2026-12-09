@@ -23,12 +23,33 @@ on:
       - 'tools/**'
       - 'design/**'
       - '.github/workflows/build-apk.yml'
+  # PR: hanya menjalankan gerbang kualitas (tes server, aset, analyze, test).
+  # Build/sign APK tetap eksklusif untuk push ke main & workflow_dispatch agar
+  # PR dari fork tidak bisa memakai secrets keystore.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'server/**'
+      - 'branding/**'
+      - 'tools/**'
+      - 'design/**'
+      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
     inputs:
       api_base_url:
         description: 'Override API_BASE_URL (mis. https://api.contoh.com/api)'
         required: false
         type: string
+      google_web_client_id:
+        description: 'Override GOOGLE_WEB_CLIENT_ID (boleh kosong = pakai secret/variable)'
+        required: false
+        type: string
+      build_apk:
+        description: 'Bangun APK juga? (false = hanya gerbang kualitas)'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -60,11 +81,12 @@ jobs:
           S_WS: ${{ secrets.WS_BASE_URL }}
           V_WS: ${{ vars.WS_BASE_URL }}
           S_GOOGLE: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          I_GOOGLE: ${{ inputs.google_web_client_id }}
           V_GOOGLE: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: |
           API="${I_API:-${S_API:-${V_API:-https://api.example.com/api}}}"
           WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
-          GOOGLE="${S_GOOGLE:-${V_GOOGLE:-}}"
+          GOOGLE="${I_GOOGLE:-${S_GOOGLE:-${V_GOOGLE:-}}}"
           echo "api=$API" >> "$GITHUB_OUTPUT"
           echo "ws=$WS" >> "$GITHUB_OUTPUT"
           echo "google=$GOOGLE" >> "$GITHUB_OUTPUT"
@@ -103,11 +125,33 @@ jobs:
       # ------------------------------------------------------------ Aset brand
       - name: Install dependensi server
         working-directory: server
-        run: npm ci
+        # --include=dev eksplisit: supertest & mongodb-memory-server adalah
+        # devDependencies. Bila NODE_ENV=production bocor ke langkah ini,
+        # `npm ci` akan melewatinya dan tes gagal seketika.
+        run: |
+          set -euo pipefail
+          echo "node $(node -v) / npm $(npm -v) / NODE_ENV=${NODE_ENV:-<kosong>}"
+          npm ci --include=dev
+
+      - name: Cek dependensi tes benar-benar terpasang
+        working-directory: server
+        run: |
+          set -euo pipefail
+          for pkg in supertest mongoose zod; do
+            if [ -d "node_modules/$pkg" ]; then
+              echo "OK    $pkg"
+            else
+              echo "::error::Paket $pkg tidak terpasang — devDependencies terlewat?"
+              exit 1
+            fi
+          done
+          node -e "import('supertest').then(()=>console.log('OK    import supertest')).catch(e=>{console.error(e.message);process.exit(1)})"
 
       - name: Tes server (unit + integrasi bila Mongo tersedia)
         working-directory: server
-        run: npm test
+        run: |
+          set -euo pipefail
+          NODE_ENV=test node --test --test-reporter=spec "test/**/*.test.js"
 
       - name: Cek kontras 21 tema (WCAG AA)
         run: python3 tools/check-contrast.py
@@ -120,6 +164,7 @@ jobs:
 
       # ------------------------------------------------------- Project Android
       - name: Siapkan project Android (idempoten)
+        if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_apk) }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
