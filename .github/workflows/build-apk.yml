@@ -71,6 +71,19 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    # MongoDB nyata untuk tes integrasi. Lebih andal daripada
+    # mongodb-memory-server yang harus mengunduh biner dari fastdl.mongodb.org
+    # (di CI pernah gagal, sehingga 9 tes integrasi tidak pernah berjalan).
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       # ---------------------------------------------------------------- Setup
       - name: Checkout
@@ -153,6 +166,8 @@ jobs:
 
       - name: Tes server (unit + integrasi bila Mongo tersedia)
         working-directory: server
+        env:
+          MONGO_TEST_URI: mongodb://127.0.0.1:27017/miyochat_test
         run: |
           set -uo pipefail
           # Output lengkap disimpan, lalu diringkas ke job summary. Tujuannya:

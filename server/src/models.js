@@ -2,7 +2,12 @@ import mongoose from 'mongoose';
 
 const { Schema, model } = mongoose;
 
-const privacy = { type: String, enum: ['lastSeen', 'profilePhoto', 'about'], default: 'everyone' };
+// Nilai privasi yang SAH. Sebelumnya enum ini berisi nama field
+// ('lastSeen','profilePhoto','about') sehingga nilai default 'everyone'
+// ditolak oleh validator — akibatnya SETIAP pembuatan user gagal dengan
+// "User validation failed". Ditemukan oleh tes integrasi di CI.
+const PRIVACY_VALUES = ['everyone', 'contacts', 'nobody'];
+const privacy = { type: String, enum: PRIVACY_VALUES, default: 'everyone' };
 
 const userSchema = new Schema({
   googleSub: { type: String, unique: true, sparse: true, index: true },

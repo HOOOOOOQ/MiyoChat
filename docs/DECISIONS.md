@@ -322,7 +322,45 @@ dipublikasikan ke `ci-logs/` lewat Contents API, karena log mentah Actions
 (`results-receiver.actions.githubusercontent.com`) dan artifact
 (`blob.core.windows.net`) tidak dapat diunduh dari jaringan terbatas.
 
-## D24 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
+## D24 — Bug enum privasi: setiap pembuatan user gagal
+
+**Ditemukan oleh:** tes integrasi di CI, setelah D23 memperbaiki pola glob. Tes ini
+sebelumnya **tidak pernah berjalan** karena dua bug bertumpuk.
+
+**Bug:** `server/src/models.js` mendefinisikan
+
+```js
+const privacy = { type: String, enum: ['lastSeen', 'profilePhoto', 'about'], default: 'everyone' };
+```
+
+`enum` berisi **nama field**, bukan nilai yang sah. Akibatnya nilai default `'everyone'`
+tidak ada di daftar dan Mongoose menolak setiap user baru:
+
+```
+User validation failed: privacy.lastSeen: `everyone` is not a valid enum value for path `privacy.lastSeen`.
+```
+
+Dampaknya di produksi: **login Google gagal total** — user pertama pun tidak bisa dibuat.
+`validate.js` (Zod) sudah benar memakai `everyone | contacts | nobody`, jadi perbedaan
+antara dua lapisan validasi itulah yang membocorkan bug.
+
+**Perbaikan:** `enum: ['everyone', 'contacts', 'nobody']` + komentar penjelas.
+
+**Regresi dijaga** oleh dua tes murni di `server/test/validate.test.js` (tanpa database):
+default harus lolos validasi, dan nilai lama yang salah harus ditolak.
+
+## D25 — MongoDB service container untuk tes integrasi di CI
+
+**Masalah:** `mongodb-memory-server` mengunduh biner dari `fastdl.mongodb.org` saat pertama
+kali dipakai. Di CI unduhan itu gagal, sehingga 9 tes integrasi tidak pernah berjalan —
+dan justru di situlah bug D24 bersembunyi.
+
+**Keputusan:** workflow memakai **service container** `mongo:7` dengan health check,
+lalu mengisi `MONGO_TEST_URI=mongodb://127.0.0.1:27017/miyochat_test`.
+Keuntungan: tidak ada unduhan pihak ketiga, versi MongoDB eksplisit, dan tes berjalan
+seperti di produksi. `mongodb-memory-server` tetap dipertahankan sebagai fallback lokal.
+
+## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 
 **Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah
 menjalankan gerbang kualitas, dan APK baru hanya muncul **setelah** merge.
