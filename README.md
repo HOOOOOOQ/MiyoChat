@@ -117,3 +117,8 @@ Lihat [docs/DECISIONS.md § Verifikasi](docs/DECISIONS.md#verifikasi-yang-sudah-
 
 Semua logo, banner, dan ikon dibuat orisinal untuk proyek ini (SVG murni di `branding/`).
 Tidak ada karakter atau merek pihak ketiga.
+
+## ⚠️ Sebelum menjalankan workflow
+
+Aktifkan **GitHub Actions**: Settings → Actions → General → **Allow all actions**.
+Repo sudah privat ✅ (artifact keystore aman), tetapi Actions harus dinyalakan manual.

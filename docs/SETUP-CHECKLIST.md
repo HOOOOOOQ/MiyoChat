@@ -43,7 +43,13 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 **Selesai bila:** job summary menampilkan blok berisi `SHA-1` dan `SHA-256`, dan artifact
 `keystore-SIMPAN-LALU-HAPUS` ada.
 
-1. Repo → tab **Actions** → (aktifkan Actions bila diminta).
+0. **Aktifkan GitHub Actions dulu** (kalau tidak, sidebar workflow kosong dan tombol
+   *Run workflow* tidak muncul):
+   **Settings → Actions → General → Actions permissions → Allow all actions and reusable workflows → Save**.
+   Cek: tab **Actions** harus menampilkan **Setup Keystore** dan **Build APK** di sidebar.
+   > Repo privat tidak otomatis punya Actions aktif — ini penyebab paling umum
+   > "workflow tidak muncul" padahal file `.github/workflows/*.yml` sudah ada.
+1. Repo → tab **Actions**.
 2. Pilih **Setup Keystore** di sidebar → **Run workflow** (kanan).
 3. Isi `confirm` dengan **`BUAT-KEYSTORE`** (huruf besar, persis). `alias` biarkan `miyochat`.
 4. Jalankan → tunggu ±1 menit.
@@ -246,6 +252,7 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 | `ApiException: 12501` | Dibatalkan pengguna | Normal |
 | `ApiException: 7` | Tidak ada jaringan / Play Services | Coba perangkat dengan Play Store |
 | ID token `null` | `serverClientId` kosong / tipe client salah | `GOOGLE_WEB_CLIENT_ID` harus tipe **Web** |
+| Workflow tidak muncul di tab Actions | Actions nonaktif | Settings → Actions → General → **Allow all actions** → Save |
 | Server: `401 Token Google tidak valid` | `GOOGLE_CLIENT_ID` server ≠ Web client | Samakan nilainya |
 | Server: `401 audience mismatch` | APK memakai Web client lain | Cek secret `GOOGLE_WEB_CLIENT_ID` |
 | Login OK di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan keduanya, atau pakai keystore release |

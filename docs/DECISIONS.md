@@ -170,8 +170,8 @@ Dokumentasi pengguna: Bahasa Indonesia.
 | Percobaan | Hasil |
 |---|---|
 | `flutter analyze` / `flutter test` | **Gagal dijalankan.** Dart/Flutter SDK hanya tersedia dari `storage.googleapis.com` (diblokir jaringan sandbox); `pub.dev` juga diblokir. Clone `github.com/flutter/flutter` berhasil, tetapi `flutter` butuh mengunduh Dart SDK dari host terblokir itu. Satu-satunya SDK Dart yang ter-commit di GitHub adalah build **Windows** (`dart.exe`), tidak bisa dipakai di Linux. |
-| Menjalankan workflow GitHub Actions | **Gagal.** `gh workflow run` → HTTP 404, `actions/workflows` → `total_count: 0`, `actions/permissions` → 403. Token sesi tidak punya izin Actions — tidak bisa memicu build APK dari sini. |
-| Mengubah repo jadi privat | **Gagal.** `PATCH /repos` → 403 `Resource not accessible by integration`. Repo saat ini **publik**; workflow `setup-keystore.yml` sudah mencetak peringatan besar bila repo publik, tetapi tetap **wajib** dijadikan privat sebelum menjalankan Setup Keystore. |
+| Menjalankan workflow GitHub Actions | **Gagal.** `gh workflow run` → HTTP 404, `actions/workflows` → `total_count: 0`, `actions/permissions` → 403. Diuji ulang **setelah repo dijadikan privat**: tetap 0 workflow, dan push nyata ke `main` (commit probe `4b4d6c5`, lalu di-revert `59bdde1` — tree identik dengan base) **tidak memicu run apa pun**. Kesimpulan: **GitHub Actions nonaktif di repo/akun ini**, bukan masalah izin file. |
+| Mengubah repo jadi privat | **Gagal dari sandbox** (`PATCH /repos` → 403), tetapi **dilakukan manual oleh pengguna** — sekarang `private=true` ✅. Artifact keystore tidak lagi dapat diunduh publik. |
 
 Kompensasi: dibuat `tools/check-dart.py` untuk menangkap kelas kesalahan yang paling sering lolos
 tanpa SDK, dan sudah dijalankan di CI sebelum `flutter analyze`. Alat ini menemukan satu bug nyata
