@@ -454,8 +454,14 @@ Dua sebab berlapis:
 3. Saat menambahkan log build, perintah `flutter build apk` sempat dijalankan dari root
    repo (bukan `mobile/`) → "No pubspec.yaml". Sudah ditambahkan `cd mobile`.
 
+4. **AGP 8.7.3 menuntut Gradle ≥ 8.9**, template masih 8.3 →
+   *"Minimum supported Gradle version is 8.9"*. `patch_android.sh` kini juga
+   menaikkan `distributionUrl` di `gradle/wrapper/gradle-wrapper.properties`
+   (default **8.9**, env `GRADLE_VERSION`).
+
 **Diuji lokal:** fungsi penambal versi dijalankan pada template `settings.gradle.kts`
-sungguhan — `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`.
+sungguhan — `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`; dan pada
+`gradle-wrapper.properties` tiruan — `gradle-8.3-all.zip → gradle-8.9-all.zip`.
 
 ## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 

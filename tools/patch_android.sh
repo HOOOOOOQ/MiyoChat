@@ -337,6 +337,46 @@ PYEOF
 
 patch_kotlin_version
 
+# -----------------------------------------------------------------------------
+# Versi Gradle wrapper.
+# AGP 8.7.x menuntut Gradle >= 8.9, sedangkan template `flutter create` memakai
+# 8.3 → build berhenti dengan "Minimum supported Gradle version is 8.9".
+# Naikkan distributionUrl di gradle/wrapper/gradle-wrapper.properties.
+# Bisa ditimpa lewat env GRADLE_VERSION.
+# -----------------------------------------------------------------------------
+GRADLE_VERSION="${GRADLE_VERSION:-8.9}"
+
+patch_gradle_wrapper() {
+  local props="$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
+  if [ ! -f "$props" ]; then
+    echo "[android] gradle-wrapper.properties tidak ada — dilewati"
+    return 0
+  fi
+  python3 - "$props" "$GRADLE_VERSION" <<'PYEOF'
+import re
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    src = handle.read()
+
+# distributionUrl=https\://services.gradle.org/distributions/gradle-8.3-all.zip
+new_src, count = re.subn(
+    r"(distributionUrl=.*?gradle-)[0-9][^\\]*?(-(?:all|bin)\.zip)",
+    r"\g<1>" + version + r"\g<2>",
+    src,
+)
+if count == 0:
+    print("[android] distributionUrl tidak dikenali — periksa manual")
+else:
+    print(f"[android] Gradle wrapper → {version}")
+with open(path, "w", encoding="utf-8") as handle:
+    handle.write(new_src)
+PYEOF
+}
+
+patch_gradle_wrapper
+
 if [ -f "$APP_DIR/build.gradle.kts" ]; then
   patch_gradle "$APP_DIR/build.gradle.kts"
   normalize_kts_imports "$APP_DIR/build.gradle.kts"
