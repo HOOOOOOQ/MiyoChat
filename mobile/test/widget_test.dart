@@ -71,11 +71,45 @@ void main() {
 
   group('Widget dasar', () {
     testWidgets('MiyoLogo tampil tanpa overflow', (tester) async {
+      // Desain baru: mark = gelembung kaca bermata (CustomPaint), BUKAN huruf
+      // "M" seperti versi lama. Asersi lama `find.text('M')` sudah kedaluwarsa.
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: Center(child: MiyoLogo(size: 96)))),
+        MaterialApp(
+          theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF7E2DEE)),
+          home: const Scaffold(body: Center(child: MiyoLogo(size: 96))),
+        ),
       );
       expect(find.byType(MiyoLogo), findsOneWidget);
-      expect(find.text('M'), findsOneWidget);
+      // Mark digambar oleh CustomPaint (painter gelembung + mata).
+      expect(
+        find.descendant(of: find.byType(MiyoLogo), matching: find.byType(CustomPaint)),
+        findsWidgets,
+      );
+      // Tanpa overflow saat dirender di layar kecil.
+      await tester.binding.setSurfaceSize(const Size(320, 480));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF7E2DEE)),
+          home: const Scaffold(body: Center(child: MiyoLogo(size: 96))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.binding.setSurfaceSize(null);
+    });
+
+    testWidgets('MiyoLogo dengan wordmark menampilkan teks MiyoChat', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF7E2DEE)),
+          home: const Scaffold(
+            body: Center(child: MiyoLogo(size: 64, showWordmark: true)),
+          ),
+        ),
+      );
+      // Wordmark hanya muncul bila diminta — ini yang dulu diuji sebagai "M".
+      expect(find.text('MiyoChat'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('StatusTicks menampilkan ikon sesuai status', (tester) async {
