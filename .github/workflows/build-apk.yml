@@ -243,8 +243,11 @@ jobs:
       - name: Ikon launcher & splash (flutter_launcher_icons, flutter_native_splash)
         working-directory: mobile
         run: |
-          dart run flutter_launcher_icons || echo "::warning::flutter_launcher_icons gagal, memakai ikon manual"
-          dart run flutter_native_splash:create || echo "::warning::flutter_native_splash gagal, memakai splash manual"
+          # Log ke file agar penyebab gagal terbaca dari ci-logs.
+          dart run flutter_launcher_icons 2>&1 | tee /tmp/icons.log \
+            || echo "::warning::flutter_launcher_icons gagal, memakai ikon manual"
+          [ -s /tmp/icons.log ] || echo "(icons.log kosong)"
+          dart run flutter_native_splash:create 2>&1 | tee /tmp/splash.log || echo "::warning::flutter_native_splash gagal, memakai splash manual"
 
       # ----------------------------------------------------------- Quality gate
       - name: Pemeriksaan statis Dart (tanpa SDK)
@@ -295,13 +298,23 @@ jobs:
           WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
           GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
         run: |
-          set -euo pipefail
-          cd mobile
+          set -uo pipefail
+          set +e
+          # Log lengkap disimpan agar penyebab gagal terbaca dari ci-logs
+          # (log mentah Actions tidak bisa diunduh dari lingkungan terbatas).
           flutter build apk --release \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
             --dart-define=WS_BASE_URL="$WS_BASE_URL" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
-          ls -lh build/app/outputs/flutter-apk/
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            2>&1 | tee /tmp/build-apk.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::flutter build apk gagal (exit $STATUS)"
+            grep -nE "rror|FAILURE|What went wrong|Caused by|AAPT|Task .* FAILED" /tmp/build-apk.log | tail -60 || true
+          fi
+          ls -lh build/app/outputs/flutter-apk/ 2>/dev/null || true
+          exit "$STATUS"
 
       # --------------------------------------------- Fingerprint APK (penting)
       - name: SHA-1 / SHA-256 sertifikat penandatangan APK
@@ -423,7 +436,14 @@ jobs:
             tail -c 3000 /tmp/analyze.log 2>/dev/null || echo "(analyze.log tidak ada)"
             echo
             echo "=== flutter test ==="
-            tail -c 4000 /tmp/flutter-test.log 2>/dev/null || echo "(flutter-test.log tidak ada)"
+            tail -c 3000 /tmp/flutter-test.log 2>/dev/null || echo "(flutter-test.log tidak ada)"
+            echo
+            echo "=== ikon & splash ==="
+            tail -c 2500 /tmp/icons.log 2>/dev/null
+            tail -c 1500 /tmp/splash.log 2>/dev/null
+            echo
+            echo "=== flutter build apk ==="
+            tail -c 7000 /tmp/build-apk.log 2>/dev/null || echo "(build-apk.log tidak ada)"
           } > /tmp/diag.md
           B64="$(base64 -w0 /tmp/diag.md)"
           gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/run-${RUN_ID}.txt" \
