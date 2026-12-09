@@ -54,3 +54,7 @@ Thumbs.db
 keystore-base64.txt
 passwords.txt
 SHA-1-SHA-256.txt
+
+# Lockfile renderer SVG: dihasilkan `npm install` di tools/build_assets.sh,
+# sengaja tidak dilacak (repo hanya menyimpan package.json).
+tools/render/package-lock.json
