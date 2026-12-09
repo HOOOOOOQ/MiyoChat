@@ -377,6 +377,64 @@ supaya kedua cabang teruji.
 **Catatan:** diagnostik sementara yang mencetak `needsUsername` + objek user dipertahankan
 sebagai pesan kegagalan — kalau tes ini pecah lagi, penyebabnya langsung terlihat.
 
+## D27 — Aplikasi Flutter TIDAK PERNAH terkompilasi (24 error) — ditemukan di CI
+
+`flutter analyze` baru benar-benar dijalankan pada run `48253165423`. Hasilnya:
+**24 error**, artinya APK tidak akan pernah bisa dibangun. Ini kelas bug yang tidak
+terlihat oleh tes Node maupun `next build`. Akar masalah & perbaikannya:
+
+| # | Masalah | Dampak | Perbaikan |
+|---|---|---|---|
+| 1 | `bubbleOutGradient` dipakai di 8 tema tapi tidak ada di konstruktor `MiyoTheme` | semua tema gagal | tambah `this.bubbleOutGradient` **di generator** `tools/gen-themes.mjs`, bukan hanya di file hasil |
+| 2 | `_tileGradient`/`_tileStops` dipakai `PeerAvatar` tapi dideklarasikan di dalam kelas `MiyoLogo` | analisis gagal | pindahkan ke tingkat file |
+| 3 | `MiyoThemeCatalog` dipakai `username_screen.dart` tanpa impor | analisis gagal | impor ditambahkan |
+| 4 | `DialogThemeData` tidak ada (API Flutter baru) | analisis gagal | pakai `DialogTheme` |
+| 5 | `startChatWith` deklarasasi `Future<void>` tapi `return summary.id` | chat baru tidak pernah terbuka | ubah ke `Future<String>` |
+| 6 | `catch (error)` menimpa field `final` `error` | gagal kompilasi | ganti nama variabel lokal |
+| 7 | `SecretBox` tanpa `mac` (3 tempat) | **E2EE tidak bisa didekripsi & integritas tak terverifikasi** | lihat D28 |
+
+**Pelajaran:** `check-dart.py` hanya memeriksa impor/heuristik, bukan tipe. Karena itu
+langkah "Pemeriksaan statis Dart" **tidak boleh** dianggap pengganti `flutter analyze`,
+dan `flutter analyze` kini dijalankan lebih awal + output-nya dipublikasikan (D29).
+
+## D28 — Bug E2EE lintas platform: tag AES-GCM hilang
+
+`AesGcm` mengembalikan `SecretBox` berisi `cipherText` **dan** `mac` (tag 16 byte).
+Kode lama menyimpan hanya `cipherText`:
+
+- `_wrapFor` → tag kunci terbalut hilang;
+- `encryptForDevices` → tag isi pesan hilang;
+- `encryptBytes` → tag file hilang.
+
+Akibatnya (a) dekripsi GCM **selalu** gagal ("wrong MAC"), dan (b) integritas pesan
+tidak pernah diuji — penyerang bisa mengubah ciphertext tanpa terdeteksi.
+
+Lebih buruk lagi, **web dan Flutter memakai format berbeda**: WebCrypto menempelkan
+tag di akhir (`cipherText||tag`), sedangkan package `cryptography` Dart meminta `mac`
+terpisah. Jadi pesan web tidak bisa dibaca Flutter dan sebaliknya.
+
+**Keputusan:** satu format untuk semua klien — **`data = cipherText || tag`** (format
+WebCrypto) dengan helper `_splitTag()` di Dart yang memisahkan 16 byte terakhir sebelum
+membuat `SecretBox`. Kunci terbalut juga memakai bentuk gabungan yang sama.
+
+Server ikut diperbaiki: `cipherEnvelope` (zod) **membuang** field yang tidak
+dideklarasikan, sehingga `mac` hilang sebelum sampai ke MongoDB. Field `mac` ditambahkan
+ke zod **dan** ke sub-skema Mongoose, lalu `version` dinaikkan ke **2**.
+Media: kunci `msgMacB64` (disepakati web ⇄ Flutter).
+
+**Perlu uji di perangkat:** E2EE nyata (web ⇄ Android) belum dijalankan; unit test
+Flutter hanya menguji tema/logo/status.
+
+## D29 — Publikasi diagnosa CI ke `ci-logs/` (log Actions & artifact tidak bisa diunduh)
+
+Log mentah GitHub Actions (`results-receiver...`) dan artifact (`blob.core.windows.net`)
+**diblokir** dari lingkungan build. Tanpa akal-akalan, kegagalan hanya terlihat sebagai
+"exit code 1".
+
+**Keputusan:** langkah terakhir (selalu jalan) menulis `ci-logs/run-<id>.txt` ke `main`
+via Contents API, berisi output `flutter analyze --write`, `flutter test`, dan tes server.
+`continue-on-error: true` supaya publikasi tidak pernah menggagalkan build.
+
 ## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 
 **Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah

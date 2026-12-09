@@ -6,7 +6,15 @@ import 'package:cryptography/cryptography.dart';
 import '../services/secure_store.dart';
 
 /// Envelope ciphertext yang diterima/dikirim server:
-/// { "ciphertext": base64, "nonce": base64, "version": 1 }
+/// { "ciphertext": base64, "nonce": base64, "mac": base64, "version": 1 }
+///
+/// Soal tag autentikasi (penting):
+/// WebCrypto (web) menempelkan tag 16 byte DI AKHIR ciphertext, sedangkan
+/// package cryptography di Dart memisahkannya. Agar web ⇄ Flutter bisa
+/// saling membaca, di sini dipakai format **tag-di-akhir** yang sama:
+/// `data = cipherText || mac`, dan SecretBox dibuat dengan `mac: null`
+/// (Dart lalu menafsirkan 16 byte terakhir sebagai tag — memang begitu
+/// perilaku `SecretBox` + `AesGcm`).
 class CipherEnvelope {
   final String ciphertext;
   final String nonce;
@@ -15,7 +23,7 @@ class CipherEnvelope {
   const CipherEnvelope({
     required this.ciphertext,
     required this.nonce,
-    this.version = 1,
+    this.version = 2,
   });
 
   Map<String, dynamic> toJson() => {
@@ -32,7 +40,7 @@ class CipherEnvelope {
     return CipherEnvelope(
       ciphertext: ciphertext,
       nonce: nonce,
-      version: (json['version'] as num?)?.toInt() ?? 1,
+      version: (json['version'] as num?)?.toInt() ?? 2,
     );
   }
 }
@@ -57,6 +65,27 @@ class RecipientKey {
         algorithm: (json['algorithm'] as String?) ?? 'x25519',
         label: json['label'] as String?,
       );
+}
+
+/// Hasil pemisahan `cipherText || tag`.
+class _Tagged {
+  final List<int> cipherText;
+  final Mac mac;
+  const _Tagged(this.cipherText, this.mac);
+}
+
+/// WebCrypto (web) & Java menempelkan tag AES-GCM 16 byte DI AKHIR ciphertext,
+/// sedangkan package `cryptography` di Dart meminta `mac` terpisah.
+/// Tanpa pemisahan ini, dekripsi selalu gagal dengan "wrong MAC" (dan pada
+/// beberapa kasus tag ikut dianggap ciphertext).
+_Tagged _splitTag(List<int> data) {
+  if (data.length <= 16) {
+    throw StateError('Ciphertext terlalu pendek: tag AES-GCM tidak ada');
+  }
+  return _Tagged(
+    data.sublist(0, data.length - 16),
+    Mac(data.sublist(data.length - 16)),
+  );
 }
 
 /// E2EE MiyoChat — X25519 + HKDF-SHA256 + AES-256-GCM.
@@ -156,7 +185,8 @@ class E2eeService {
     );
     final ephemeralPublic = await ephemeral.extractPublicKey();
     return _WrappedKey(
-      wrapped: base64Encode(wrapped.cipherText),
+      // Format WebCrypto: cipherText diikuti tag 16 byte.
+      wrapped: base64Encode([...wrapped.cipherText, ...wrapped.mac.bytes]),
       iv: base64Encode(wrapNonce),
       ephemeralPublicKey: base64Encode(ephemeralPublic.bytes),
     );
@@ -166,10 +196,13 @@ class E2eeService {
     if (_keyPair == null) throw StateError('Identitas E2EE belum dimuat');
     final ephemeralPublic = base64Decode(wrapped.ephemeralPublicKey);
     final wrapKeyBytes = await _deriveWrapKey(_keyPair!, ephemeralPublic);
+    // `wrapped` = cipherText || tag (format WebCrypto) → pisahkan dulu.
+    final tagged = _splitTag(base64Decode(wrapped.wrapped));
     return _aes.decrypt(
       SecretBox(
-        base64Decode(wrapped.wrapped),
+        tagged.cipherText,
         nonce: base64Decode(wrapped.iv),
+        mac: tagged.mac,
       ),
       secretKey: SecretKey(wrapKeyBytes),
     ).then((bytes) => SecretKey(bytes));
@@ -197,14 +230,15 @@ class E2eeService {
       if (recipient.algorithm != 'x25519') continue;
       final wrapped = await _wrapFor(recipient.publicKey, contentKey);
       final payload = jsonEncode({
-        'v': 1,
-        'data': base64Encode(dataCiphertext.cipherText),
+        'v': 2,
+        // cipherText || tag (format sama dengan WebCrypto)
+        'data': base64Encode([...dataCiphertext.cipherText, ...dataCiphertext.mac.bytes]),
         'key': wrapped.toJson(),
       });
       envelopes[recipient.deviceId] = CipherEnvelope(
         ciphertext: base64Encode(utf8.encode(payload)),
         nonce: base64Encode(nonce),
-        version: 1,
+        version: 2,
       );
     }
     return envelopes;
@@ -219,10 +253,15 @@ class E2eeService {
           as Map<String, dynamic>;
       final wrapped = _WrappedKey.fromJson(payload['key'] as Map<String, dynamic>);
       final contentKey = await _unwrap(wrapped);
+      // data = cipherText || tag (format WebCrypto) → harus dipisah.
+      // Bila ciphertext diubah penyerang, verifikasi MAC GAGAL dan
+      // SecretBoxAuthenticationError ditangkap → hasil null.
+      final tagged = _splitTag(base64Decode(payload['data'] as String));
       final plaintext = await _aes.decrypt(
         SecretBox(
-          base64Decode(payload['data'] as String),
+          tagged.cipherText,
           nonce: base64Decode(envelope.nonce),
+          mac: tagged.mac,
         ),
         secretKey: contentKey,
       );
@@ -239,15 +278,29 @@ class E2eeService {
     final nonce = _randomBytes(12);
     final encrypted = await _aes.encrypt(bytes, secretKey: key, nonce: nonce);
     return EncryptedFile(
-      bytes: encrypted.cipherText,
+      // cipherText || tag — persis seperti hasil subtle.encrypt() di web,
+      // sehingga file terenkripsi web bisa didekripsi Flutter dan sebaliknya.
+      bytes: [...encrypted.cipherText, ...encrypted.mac.bytes],
       keyBase64: base64Encode(await key.extractBytes()),
       ivBase64: base64Encode(nonce),
+      macBase64: base64Encode(encrypted.mac.bytes),
     );
   }
 
-  Future<List<int>> decryptBytes(List<int> bytes, String keyBase64, String ivBase64) async {
+  Future<List<int>> decryptBytes(
+    List<int> bytes,
+    String keyBase64,
+    String ivBase64, [
+    String? macBase64,
+  ]) async {
+    // bytes = cipherText || tag (format WebCrypto). Tag 16 byte dipisahkan.
+    final tagged = _splitTag(bytes);
     final plaintext = await _aes.decrypt(
-      SecretBox(bytes, nonce: base64Decode(ivBase64)),
+      SecretBox(
+        tagged.cipherText,
+        nonce: base64Decode(ivBase64),
+        mac: tagged.mac,
+      ),
       secretKey: SecretKey(base64Decode(keyBase64)),
     );
     return plaintext;
@@ -259,6 +312,7 @@ class E2eeService {
 }
 
 class _WrappedKey {
+  /// cipherText || tag (16 byte terakhir) — format yang sama dengan WebCrypto.
   final String wrapped;
   final String iv;
   final String ephemeralPublicKey;
@@ -286,10 +340,13 @@ class EncryptedFile {
   final List<int> bytes;
   final String keyBase64;
   final String ivBase64;
+  /// Tag autentikasi AES-GCM; disimpan agar integritas file bisa diuji.
+  final String macBase64;
 
   const EncryptedFile({
     required this.bytes,
     required this.keyBase64,
     required this.ivBase64,
+    required this.macBase64,
   });
 }

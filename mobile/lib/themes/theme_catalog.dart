@@ -40,6 +40,7 @@ class MiyoTheme {
     required this.accent,
     required this.accentText,
     required this.bubbleOut,
+    this.bubbleOutGradient,
     required this.bubbleOutText,
     required this.bubbleIn,
     required this.bubbleInText,

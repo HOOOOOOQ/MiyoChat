@@ -128,6 +128,8 @@ const dart = [
   '    required this.accent,',
   '    required this.accentText,',
   '    required this.bubbleOut,',
+  // Opsional: hanya tema bergradien yang mengisinya (lihat bubbleOutGradient).
+  '    this.bubbleOutGradient,',
   '    required this.bubbleOutText,',
   '    required this.bubbleIn,',
   '    required this.bubbleInText,',

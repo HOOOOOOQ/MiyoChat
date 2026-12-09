@@ -199,7 +199,10 @@ export async function encryptForDevices(
   for (const recipient of recipientKeys) {
     const wrapped = await wrapForRecipient(contentKey, identity.privateKey, recipient.publicKey);
     const payload = {
-      v: 1,
+      // v2: `data` = cipherText || tag AES-GCM (16 byte terakhir).
+      // Format sama dengan Flutter (package cryptography) agar lintas
+      // platform bisa saling mendekripsi.
+      v: 2,
       // isi pesan terenkripsi + kunci konten terbalut dalam satu blob
       data: toBase64(dataCiphertext),
       key: wrapped
@@ -207,7 +210,7 @@ export async function encryptForDevices(
     envelopes[recipient.deviceId] = {
       ciphertext: toBase64(new TextEncoder().encode(JSON.stringify(payload))),
       nonce: toBase64(nonce),
-      version: 1
+      version: 2
     };
   }
   return envelopes;
@@ -238,24 +241,37 @@ export async function decryptEnvelope(
 }
 
 /** Enkripsi file (gambar/dokumen) dengan kunci acak sebelum diunggah. */
-export async function encryptFile(file: Blob): Promise<{ blob: Blob; keyB64: string; ivB64: string }> {
+export async function encryptFile(
+  file: Blob
+): Promise<{ blob: Blob; keyB64: string; ivB64: string; macB64: string }> {
   const key = await subtle().generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
-  const encrypted = await subtle().encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer());
+  const encrypted = new Uint8Array(
+    await subtle().encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer())
+  );
   const rawKey = await subtle().exportKey('raw', key);
   return {
+    // Blob menyimpan cipherText || tag utuh (WebCrypto standar).
     blob: new Blob([encrypted], { type: 'application/octet-stream' }),
     keyB64: toBase64(rawKey),
-    ivB64: toBase64(iv)
+    ivB64: toBase64(iv),
+    // Tag dipisah juga agar Flutter (yang memisahkan tag) bisa memverifikasi.
+    macB64: toBase64(encrypted.slice(encrypted.length - 16))
   };
 }
 
-export async function decryptFile(blob: Blob, keyB64: string, ivB64: string): Promise<Blob> {
+export async function decryptFile(
+  blob: Blob,
+  keyB64: string,
+  ivB64: string,
+  macB64?: string
+): Promise<Blob> {
   const key = await subtle().importKey('raw', fromBase64(keyB64), { name: 'AES-GCM' }, false, ['decrypt']);
-  const plaintext = await subtle().decrypt(
-    { name: 'AES-GCM', iv: fromBase64(ivB64) },
-    key,
-    await blob.arrayBuffer()
-  );
+  const data = new Uint8Array(await blob.arrayBuffer());
+  // `data` dari encryptFile selalu berbentuk cipherText||tag (WebCrypto).
+  // `macB64` dipertahankan untuk kompatibilitas pemanggil lama, tetapi tidak
+  // digabungkan ulang — itu akan membuat tag ganda dan dekripsi GAGAL.
+  const plaintext = await subtle().decrypt({ name: 'AES-GCM', iv: fromBase64(ivB64) }, key, data);
+  void macB64;
   return new Blob([plaintext]);
 }

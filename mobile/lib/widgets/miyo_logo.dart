@@ -2,6 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../themes/theme_catalog.dart';
 
+// Gradien tile/avatar: ungu kiri-atas → biru kanan-bawah (sama dengan
+// linearGradient "miyo-bg-base" pada branding/logo-icon.svg).
+// Diletakkan di tingkat file karena dipakai MiyoLogo DAN PeerAvatar.
+const List<Color> _tileGradient = [
+  Color(0xFFB44FF8),
+  Color(0xFF8B37F0),
+  Color(0xFF5626DC),
+  Color(0xFF2A33D4),
+  Color(0xFF1650E2),
+  Color(0xFF4FBEFF),
+];
+// Stop sama dengan SVG (0, .14, .34, .52, .70, 1).
+const List<double> _tileStops = [0.0, 0.14, 0.34, 0.52, 0.70, 1.0];
+
 /// Logo brand: gradien pink sakura → ungu → biru dengan gelembung "M".
 /// Digambar sebagai widget agar tajam di semua ukuran (sama seperti SVG).
 class MiyoLogo extends StatelessWidget {
@@ -9,18 +23,6 @@ class MiyoLogo extends StatelessWidget {
   final bool showWordmark;
 
   const MiyoLogo({super.key, this.size = 96, this.showWordmark = false});
-
-  // Gradien tile ikon: ungu kiri-atas → biru kanan-bawah (sama dengan SVG).
-  static const List<Color> _tileGradient = [
-    Color(0xFFB44FF8),
-    Color(0xFF8B37F0),
-    Color(0xFF5626DC),
-    Color(0xFF2A33D4),
-    Color(0xFF1650E2),
-    Color(0xFF4FBEFF),
-  ];
-  // Stop sama dengan linearGradient "miyo-bg-base" di logo-icon.svg.
-  static const List<double> _tileStops = [0.0, 0.14, 0.34, 0.52, 0.70, 1.0];
 
   @override
   Widget build(BuildContext context) {

@@ -502,7 +502,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (conversationId: string, file: File) => {
       if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran file maksimal 10 MB');
       // 1) enkripsi file di klien, 2) unggah blob, 3) kirim kunci di dalam pesan.
-      const { blob, keyB64, ivB64 } = await encryptFile(file);
+      const { blob, keyB64, ivB64, macB64 } = await encryptFile(file);
       const form = new FormData();
       form.append('file', blob, `${crypto.randomUUID()}.bin`);
       form.append('conversationId', conversationId);
@@ -519,7 +519,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           mime: file.type || 'application/octet-stream',
           size: file.size,
           keyB64,
-          ivB64
+          ivB64,
+          msgMacB64: macB64
         }
       });
     },

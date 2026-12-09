@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/auth_controller.dart';
 import '../state/theme_controller.dart';
+import '../themes/theme_catalog.dart';
 import '../widgets/miyo_logo.dart';
 
 /// Layar pemilihan username untuk akun baru (3–20 karakter: a-z, 0-9, _).

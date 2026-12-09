@@ -112,7 +112,7 @@ class ThemeController extends ChangeNotifier {
           borderRadius: BorderRadius.vertical(top: Radius.circular(theme.cardRadius)),
         ),
       ),
-      dialogTheme: DialogThemeData(
+      dialogTheme: DialogTheme(
         backgroundColor: theme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(theme.cardRadius)),
