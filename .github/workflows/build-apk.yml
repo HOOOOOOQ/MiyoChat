@@ -1,0 +1,272 @@
+# =============================================================================
+# Build APK release MiyoChat.
+#
+# - Selalu mencetak SHA-1/SHA-256 sertifikat penandatangan APK hasil build
+#   (apksigner verify --print-certs) agar bisa dicocokkan dengan Google Cloud.
+# - Tanpa KEYSTORE_BASE64: tetap membangun (debug signing) + peringatan besar.
+# - Menjalankan tes server, flutter analyze, dan flutter test SEBELUM build.
+#
+# Secrets yang dibaca:
+#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD,
+#   GOOGLE_SERVICES_JSON_BASE64, API_BASE_URL, WS_BASE_URL, GOOGLE_WEB_CLIENT_ID
+# (3 terakhir boleh berupa Variables biasa, tidak rahasia.)
+# =============================================================================
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'server/**'
+      - 'branding/**'
+      - 'tools/**'
+      - 'design/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Override API_BASE_URL (mis. https://api.contoh.com/api)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.24.5'
+  NODE_VERSION: '20'
+
+jobs:
+  build:
+    name: Build release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # ---------------------------------------------------------------- Setup
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Tentukan konfigurasi build
+        id: cfg
+        env:
+          S_API: ${{ secrets.API_BASE_URL }}
+          V_API: ${{ vars.API_BASE_URL }}
+          I_API: ${{ inputs.api_base_url }}
+          S_WS: ${{ secrets.WS_BASE_URL }}
+          V_WS: ${{ vars.WS_BASE_URL }}
+          S_GOOGLE: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          V_GOOGLE: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          API="${I_API:-${S_API:-${V_API:-https://api.example.com/api}}}"
+          WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
+          GOOGLE="${S_GOOGLE:-${V_GOOGLE:-}}"
+          echo "api=$API" >> "$GITHUB_OUTPUT"
+          echo "ws=$WS" >> "$GITHUB_OUTPUT"
+          echo "google=$GOOGLE" >> "$GITHUB_OUTPUT"
+          echo "API_BASE_URL = $API"
+          echo "WS_BASE_URL  = $WS"
+          if [ -z "$GOOGLE" ]; then
+            echo "::warning::GOOGLE_WEB_CLIENT_ID kosong — Google Sign-In akan gagal di APK ini."
+          fi
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;34.0.0 platforms;android-34'
+
+      - name: Node 20 (tes server)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Flutter stable + cache
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+          cache-key: flutter-${{ env.FLUTTER_VERSION }}-${{ hashFiles('mobile/pubspec.yaml') }}
+
+      # ------------------------------------------------------------ Aset brand
+      - name: Install dependensi server
+        working-directory: server
+        run: npm ci
+
+      - name: Tes server (unit + integrasi bila Mongo tersedia)
+        working-directory: server
+        run: npm test
+
+      - name: Cek kontras 21 tema (WCAG AA)
+        run: python3 tools/check-contrast.py
+
+      - name: Build aset brand (SVG → PNG)
+        run: |
+          # Renderer cadangan bila librsvg/imagemagick tidak lengkap.
+          npm --prefix tools/render install --no-audit --no-fund
+          SKIP_FLUTTER=1 bash tools/build_assets.sh
+
+      # ------------------------------------------------------- Project Android
+      - name: Siapkan project Android (idempoten)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          cd mobile
+          if [ ! -d android ]; then
+            echo "mobile/android belum ada → flutter create"
+            flutter create --platforms=android --org com.miyochat --project-name miyochat .
+          fi
+          cd ..
+          bash tools/patch_android.sh
+          # Render ulang aset agar drawable-*/ic_stat_miyo.png semua densitas terisi
+          # (sebelumnya folder android/ belum ada sehingga dilewati).
+          SKIP_FLUTTER=1 bash tools/build_assets.sh
+
+      - name: flutter pub get
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Ikon launcher & splash (flutter_launcher_icons, flutter_native_splash)
+        working-directory: mobile
+        run: |
+          dart run flutter_launcher_icons || echo "::warning::flutter_launcher_icons gagal, memakai ikon manual"
+          dart run flutter_native_splash:create || echo "::warning::flutter_native_splash gagal, memakai splash manual"
+
+      # ----------------------------------------------------------- Quality gate
+      - name: Pemeriksaan statis Dart (tanpa SDK)
+        run: python3 tools/check-dart.py
+
+      - name: flutter analyze
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: flutter test
+        working-directory: mobile
+        run: flutter test
+
+      # ---------------------------------------------------------------- Build
+      - name: flutter build apk --release
+        env:
+          API_BASE_URL: ${{ steps.cfg.outputs.api }}
+          WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
+          GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
+        run: |
+          set -euo pipefail
+          cd mobile
+          flutter build apk --release \
+            --dart-define=API_BASE_URL="$API_BASE_URL" \
+            --dart-define=WS_BASE_URL="$WS_BASE_URL" \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID"
+          ls -lh build/app/outputs/flutter-apk/
+
+      # --------------------------------------------- Fingerprint APK (penting)
+      - name: SHA-1 / SHA-256 sertifikat penandatangan APK
+        id: cert
+        env:
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee apk-certs.txt
+
+          SHA1="$(grep -m1 'certificate SHA-1 digest' apk-certs.txt | sed 's/.*digest: //')"
+          SHA256="$(grep -m1 'certificate SHA-256 digest' apk-certs.txt | sed 's/.*digest: //')"
+          DN="$(grep -m1 'certificate DN' apk-certs.txt | sed 's/.*DN: //')"
+          echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## 📱 APK MiyoChat siap"
+            echo ""
+            echo '```text'
+            echo "Package name : com.miyochat.app"
+            echo "Signer DN    : $DN"
+            echo "SHA-1        : $SHA1"
+            echo "SHA-256      : $SHA256"
+            echo '```'
+            echo ""
+            echo "Cocokkan nilai di atas dengan:"
+            echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`com.miyochat.app\`)"
+            echo "- **Firebase** → Project settings → Your apps → SHA-1"
+            echo ""
+            echo "Bila berbeda dari yang terdaftar, Google Sign-In akan gagal dengan DEVELOPER_ERROR (kode 10)."
+            echo ""
+            if [ "${HAS_KEYSTORE:-false}" != "true" ]; then
+              echo "## ⚠️ PERINGATAN: APK INI DITANDATANGANI DEBUG KEY"
+              echo ""
+              echo "Hanya untuk uji. Jalankan workflow **Setup Keystore** lalu isi secrets"
+              echo "\`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`."
+              echo ""
+              echo "SHA-1 debug di atas BERBEDA di setiap mesin CI, jadi Google Sign-In"
+              echo "tidak akan bekerja pada APK ini kecuali Anda mendaftarkan fingerprint tersebut."
+            else
+              echo "✅ Ditandatangani dengan keystore release dari secrets."
+            fi
+            echo ""
+            echo "Artifact: **MiyoChat-release.apk** (plus banner.png & logo.png)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Peringatan besar bila memakai debug signing
+        env:
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          DEBUG_SHA1: ${{ steps.cert.outputs.sha1 }}
+        run: |
+          # `secrets` tidak boleh dipakai langsung di if: (tidak tersedia saat evaluasi).
+          if [ "$HAS_KEYSTORE" != "true" ]; then
+            echo "::warning::APK hanya untuk UJI (debug signing). Jalankan workflow Setup Keystore lalu isi secrets."
+            echo "SHA-1 APK ini: $DEBUG_SHA1"
+          else
+            echo "Ditandatangani dengan keystore release dari secrets."
+          fi
+
+      # -------------------------------------------------------------- Artifact
+      - name: Siapkan artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk dist/MiyoChat-release.apk
+          cp branding/out/banner.png dist/banner.png 2>/dev/null || true
+          cp branding/out/logo.png dist/logo.png 2>/dev/null || true
+          cp apk-certs.txt dist/APK-FINGERPRINTS.txt
+          ls -lh dist
+
+      - name: Unggah artifact MiyoChat-release.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiyoChat-release.apk
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Ringkasan artifact di job summary
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "---"
+            echo "### Build info"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- API: \`${{ steps.cfg.outputs.api }}\`"
+            echo "- WS: \`${{ steps.cfg.outputs.ws }}\`"
+            echo "- APK diuji di perangkat? **Belum** — Google Sign-In, FCM, scan QR, dan E2EE"
+            echo "  antar-perangkat perlu uji manual (lihat docs/SETUP-CHECKLIST.md)."
+          } >> "$GITHUB_STEP_SUMMARY"

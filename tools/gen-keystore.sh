@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# =============================================================================
+# gen-keystore.sh — membuat keystore release MiyoChat secara lokal
+# (PC/Linux/macOS, atau Termux di Android) dengan hasil setara workflow
+# .github/workflows/setup-keystore.yml.
+#
+# Pemakaian:
+#   tools/gen-keystore.sh [folder-output]
+#
+# Output di folder (default: ./keystore-miyochat):
+#   miyochat-release.jks        keystore RSA 2048, validity 10000 hari
+#   keystore-base64.txt         isi untuk GitHub Secret KEYSTORE_BASE64
+#   passwords.txt               password store & key + alias
+#   SHA-1-SHA-256.txt           fingerprint untuk Google Cloud & Firebase
+#
+# PENTING: simpan folder ini di tempat aman lalu HAPUS setelah password
+# dimasukkan ke GitHub Secrets. Kehilangan keystore = tidak bisa memperbarui
+# aplikasi di Play Store.
+# =============================================================================
+set -euo pipefail
+
+OUT_DIR="${1:-./keystore-miyochat}"
+ALIAS="${KEY_ALIAS:-miyochat}"
+VALIDITY="${KEY_VALIDITY_DAYS:-10000}"
+DNAME="${KEY_DNAME:-CN=MiyoChat, OU=Mobile, O=MiyoChat, L=Karawang, ST=Jawa Barat, C=ID}"
+
+log()  { printf '\033[1;35m[keystore]\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m[keystore][err]\033[0m %s\n' "$*" >&2; exit 1; }
+
+command -v keytool >/dev/null 2>&1 || die "keytool tidak ditemukan. Pasang JDK 17 (Termux: pkg install openjdk-17)."
+command -v base64 >/dev/null 2>&1 || die "base64 tidak ditemukan"
+
+mkdir -p "$OUT_DIR"
+chmod 700 "$OUT_DIR"
+STORE="$OUT_DIR/miyochat-release.jks"
+
+if [ -f "$STORE" ]; then
+  die "Keystore sudah ada: $STORE — pindahkan/hapus dulu agar tidak tertimpa."
+fi
+
+random_password() {
+  # 32 karakter base64url (tanpa simbol yang menyulitkan shell/Gradle).
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32
+  else
+    head -c 64 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32
+  fi
+}
+
+STORE_PASSWORD="${KEYSTORE_PASSWORD:-$(random_password)}"
+KEY_PASSWORD="${KEY_PASSWORD:-$(random_password)}"
+
+log "membuat keystore RSA 2048 (validity $VALIDITY hari, alias $ALIAS)"
+keytool -genkeypair \
+  -keystore "$STORE" \
+  -storetype PKCS12 \
+  -alias "$ALIAS" \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity "$VALIDITY" \
+  -storepass "$STORE_PASSWORD" \
+  -keypass "$KEY_PASSWORD" \
+  -dname "$DNAME"
+
+log "menulis file pendamping"
+base64 < "$STORE" | tr -d '\n' > "$OUT_DIR/keystore-base64.txt"
+
+cat > "$OUT_DIR/passwords.txt" <<EOF
+MiyoChat keystore — RAHASIA
+Dibuat: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+KEY_ALIAS=$ALIAS
+KEYSTORE_PASSWORD=$STORE_PASSWORD
+KEY_PASSWORD=$KEY_PASSWORD
+
+GitHub Secrets yang harus dibuat (Settings → Secrets and variables → Actions):
+  KEYSTORE_BASE64  = isi keystore-base64.txt
+  KEYSTORE_PASSWORD= $STORE_PASSWORD
+  KEY_ALIAS        = $ALIAS
+  KEY_PASSWORD     = $KEY_PASSWORD
+EOF
+chmod 600 "$OUT_DIR/passwords.txt" "$OUT_DIR/keystore-base64.txt"
+
+log "mengambil SHA-1 dan SHA-256"
+{
+  echo "MiyoChat keystore fingerprints"
+  echo "Package name: com.miyochat.app"
+  echo
+  keytool -list -v -keystore "$STORE" -alias "$ALIAS" -storepass "$STORE_PASSWORD" |
+    grep -E "SHA1:|SHA256:|Valid from:|Alias name:|Owner:" | sed 's/^[[:space:]]*//'
+} | tee "$OUT_DIR/SHA-1-SHA-256.txt"
+
+cat <<EOF
+
+============================================================================
+LANGKAH SELANJUTNYA
+1. Google Cloud Console → APIs & Services → Credentials
+   → Create OAuth client ID → Android
+     Package name : com.miyochat.app
+     SHA-1        : (lihat SHA-1-SHA-256.txt)
+   → Create OAuth client ID → Web application  (dipakai GOOGLE_WEB_CLIENT_ID)
+2. Firebase → Project settings → Your apps → Add app (Android)
+     Package name : com.miyochat.app
+     SHA-1 / SHA-256 : tempel dari file di atas
+   → Unduh google-services.json → base64 → Secret GOOGLE_SERVICES_JSON_BASE64
+3. GitHub → Settings → Secrets → isi 4 secret di passwords.txt
+4. HAPUS folder $OUT_DIR setelah secret tersimpan.
+============================================================================
+EOF

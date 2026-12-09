@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat monochrome icon">
+  <title>MiyoChat — monochrome</title>
+  <!-- Satu warna (putih) untuk status bar Android, notifikasi FCM, dan themed icon Android 13 -->
+  <defs>
+    <mask id="mono-cut">
+      <rect width="1024" height="1024" fill="#000000"/>
+      <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
+      <path d="M 388 594 V 430 L 512 556 L 636 430 V 594" fill="none" stroke="#000000" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#mono-cut)"/>
+</svg>

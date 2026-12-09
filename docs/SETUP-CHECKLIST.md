@@ -1,0 +1,271 @@
+# Setup Checklist — dari nol, hanya dengan HP + browser
+
+Ikuti berurutan. Setiap langkah punya "selesai bila…" agar tidak ada yang terlewat.
+Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
+
+> Anda **tidak perlu** laptop. Semua langkah bisa dikerjakan dari browser di Android,
+> dan keystore bisa dibuat oleh GitHub Actions.
+
+---
+
+## 1. Buat repo GitHub PRIVATE & unggah project
+
+**Selesai bila:** repo berisi folder `server/`, `web/`, `mobile/`, `branding/`, `tools/`,
+`docs/`, `design/`, dan `.github/workflows/`.
+
+1. Buka <https://github.com/new>.
+2. Nama: `miyochat` (atau bebas). **Pilih Private** — wajib, karena artifact keystore
+   berisi password.
+3. Jangan centang README/gitignore (project sudah punya).
+4. Unggah file:
+   - Cara mudah: **Add file → Upload files**, seret semua isi ZIP (bukan folder pembungkusnya).
+   - Cara git (opsional):
+     ```bash
+     git init && git add -A && git commit -m "MiyoChat 2.0"
+     git branch -M main
+     git remote add origin https://github.com/USERNAME/miyochat.git
+     git push -u origin main
+     ```
+5. Pastikan branch **main**.
+
+> **Jangan** unggah `server/.env`, `.jks`, `google-services.json`, atau isi `keystore-miyochat/`.
+
+> ⚠️ **Repo ini saat ini PUBLIK.** Sebelum menjalankan langkah 2, ubah dulu:
+> **Settings → General → Danger Zone → Change repository visibility → Make private**.
+> Artifact `keystore-SIMPAN-LALU-HAPUS` berisi keystore + password; bila repo publik,
+> **siapa pun** bisa mengunduhnya dan menandatangani APK atas nama aplikasi Anda.
+> Workflow akan memberi peringatan, tetapi tidak bisa memaksa repo menjadi privat.
+
+---
+
+## 2. Jalankan workflow "Setup Keystore" → salin SHA-1 & SHA-256
+
+**Selesai bila:** job summary menampilkan blok berisi `SHA-1` dan `SHA-256`, dan artifact
+`keystore-SIMPAN-LALU-HAPUS` ada.
+
+0. **Aktifkan GitHub Actions dulu** (kalau tidak, sidebar workflow kosong dan tombol
+   *Run workflow* tidak muncul):
+   **Settings → Actions → General → Actions permissions → Allow all actions and reusable workflows → Save**.
+   Cek: tab **Actions** harus menampilkan **Setup Keystore** dan **Build APK** di sidebar.
+   > Repo privat tidak otomatis punya Actions aktif — ini penyebab paling umum
+   > "workflow tidak muncul" padahal file `.github/workflows/*.yml` sudah ada.
+1. Repo → tab **Actions**.
+2. Pilih **Setup Keystore** di sidebar → **Run workflow** (kanan).
+3. Isi `confirm` dengan **`BUAT-KEYSTORE`** (huruf besar, persis). `alias` biarkan `miyochat`.
+4. Jalankan → tunggu ±1 menit.
+5. Buka run tersebut → **Summary** → salin:
+   ```text
+   Package name : com.miyochat.app
+   SHA-1        : AB:CD:…
+   SHA-256      : 12:34:…
+   ```
+   Simpan sementara di catatan HP.
+
+> Workflow akan **menolak** berjalan bila secret `KEYSTORE_BASE64` sudah ada (mencegah
+> keystore tertimpa). Mengganti keystore = tidak bisa update aplikasi di Play Store.
+
+---
+
+## 3. Google Cloud: OAuth consent + Web Client ID + Android Client ID
+
+**Selesai bila:** Anda punya 2 Client ID: satu tipe **Web**, satu tipe **Android**.
+
+1. Buka <https://console.cloud.google.com/> → buat project (mis. `MiyoChat`).
+2. **APIs & Services → OAuth consent screen**:
+   - User type: **External** → Create.
+   - App name: `MiyoChat`, email dukungan: email Anda.
+   - Scopes: tambahkan `.../auth/userinfo.email` dan `.../auth/userinfo.profile`.
+   - **Test users**: tambahkan email Google yang akan dipakai login (selama status "Testing",
+     hanya test user yang bisa masuk).
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - **Tipe Android**
+     - Name: `MiyoChat Android`
+     - Package name: **`com.miyochat.app`**
+     - SHA-1: tempel SHA-1 dari langkah 2.
+   - **Create credentials → OAuth client ID → tipe Web application**
+     - Name: `MiyoChat Web`
+     - Authorized JavaScript origins: `https://<domain-vercel-anda>.vercel.app` (boleh diisi
+       nanti setelah deploy).
+     - **Salin Client ID** (`…apps.googleusercontent.com`) — ini `GOOGLE_WEB_CLIENT_ID`
+       dan `GOOGLE_CLIENT_ID` di server. **Bukan** client secret.
+
+> Client secret tidak dipakai di mana pun. Aplikasi Android & web memakai ID token.
+
+---
+
+## 4. Firebase: tambah app Android + fingerprint → google-services.json
+
+**Selesai bila:** Anda punya file `google-services.json` dan isi base64-nya.
+
+1. <https://console.firebase.google.com/> → **Add project** (boleh pakai project Google Cloud
+   yang sama) → lanjutkan.
+2. Project settings (⚙️) → **Your apps** → ikon Android → **Add app**:
+   - Android package name: **`com.miyochat.app`**
+   - App nickname: `MiyoChat`
+   - **Debug signing certificate SHA-1**: tempel SHA-1 langkah 2.
+   - Register app → **Download google-services.json**.
+3. Simpan isi file itu sebagai secret (langkah 5). Untuk membuat base64 dari HP:
+   - Buka <https://base64guru.com/> (atau aplikasi base64 apa pun), pilih file
+     `google-services.json`, salin hasil base64 (satu baris panjang).
+   - **Hati-hati:** file ini bukan rahasia super, tetapi tetap jangan di-commit.
+4. (Opsional) **Cloud Messaging** sudah aktif otomatis. Untuk push dari server, buka
+   **Project settings → Service accounts → Generate new private key** → simpan JSON →
+   base64 → secret `FIREBASE_SERVICE_ACCOUNT_BASE64` (untuk server).
+
+---
+
+## 5. Simpan keystore ke Secrets, hapus artifact
+
+**Selesai bila:** 4 secret ada, artifact sudah dihapus.
+
+1. Unduh artifact **keystore-SIMPAN-LALU-HAPUS** dari run langkah 2 (di halaman run →
+   bagian **Artifacts**).
+2. Buka `keystore-base64.txt` (satu baris panjang).
+3. Repo → **Settings → Secrets and variables → Actions → New repository secret**:
+
+   | Nama | Nilai |
+   |---|---|
+   | `KEYSTORE_BASE64` | isi `keystore-base64.txt` (satu baris, tanpa spasi/enter) |
+   | `KEYSTORE_PASSWORD` | dari `passwords.txt` |
+   | `KEY_ALIAS` | `miyochat` |
+   | `KEY_PASSWORD` | dari `passwords.txt` |
+   | `GOOGLE_SERVICES_JSON_BASE64` | base64 `google-services.json` (opsional, untuk FCM) |
+   | `FIREBASE_SERVICE_ACCOUNT_BASE64` | base64 service account (khusus server, opsional) |
+
+4. **Hapus artifact**: halaman run → Artifacts → ikon 🗑. (Retention otomatis 1 hari.)
+5. Simpan salinan `miyochat-release.jks` + password di password manager. Kehilangan = tidak bisa
+   update aplikasi.
+
+---
+
+## 6. MongoDB + deploy server di Pterodactyl
+
+**Selesai bila:** `https://api.domain-anda.com/api/health` mengembalikan `{"ok":true,...}`.
+
+1. **MongoDB Atlas** (<https://cloud.mongodb.com>): buat cluster gratis → Database Access →
+   user + password → Network Access → `0.0.0.0/0` (atau IP node) → Connect → salin
+   connection string `mongodb+srv://…/miyochat`.
+2. **Pterodactyl panel**: buat server baru dengan egg **Node.js**:
+   - Node version: **20** (atau 22).
+   - Startup command: `npm start`
+   - Alokasi port (mis. `3000`) → variabel `PORT` diisi port itu.
+3. Unggah isi folder **`server/`** (bukan folder pembungkusnya) lewat File Manager, atau
+   gunakan Git deploy bila tersedia.
+4. Di tab **Startup / Variables**, isi environment:
+   ```env
+   NODE_ENV=production
+   PORT=3000
+   TRUST_PROXY=1
+   MONGODB_URI=mongodb+srv://…
+   JWT_SECRET=<openssl rand -base64 48 — buat di https://randomkeygen.com/ (512-bit)>
+   JWT_ACCESS_TTL=15m
+   JWT_REFRESH_TTL=30d
+   GOOGLE_CLIENT_ID=<Web client ID dari langkah 3>
+   CORS_ORIGINS=https://<domain-vercel-anda>.vercel.app
+   UPLOAD_DIR=/home/container/uploads
+   FIREBASE_SERVICE_ACCOUNT_BASE64=<opsional>
+   ```
+5. Jalankan **Install** (npm install) lalu **Start**. Cek Console: `MiyoChat API listening…`.
+6. Pasang reverse proxy TLS (Cloudflare / Nginx) ke port server, dengan dukungan **WebSocket
+   upgrade** untuk `/ws`. Lihat [DEPLOYMENT.md](DEPLOYMENT.md).
+7. Uji di browser HP: `https://api.domain-anda.com/api/health`.
+
+---
+
+## 7. Deploy web di Vercel
+
+**Selesai bila:** halaman web terbuka dan menampilkan QR pairing.
+
+1. <https://vercel.com/new> → **Import Git Repository** → pilih repo `miyochat`.
+2. **Root Directory**: `web` (penting!).
+3. Framework: Next.js (terdeteksi otomatis).
+4. Environment Variables (Production + Preview):
+   ```env
+   NEXT_PUBLIC_API_URL=https://api.domain-anda.com/api
+   NEXT_PUBLIC_WS_URL=wss://api.domain-anda.com/ws
+   NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app
+   ```
+5. **Deploy**.
+6. Kembali ke langkah 6: tambahkan domain Vercel ke `CORS_ORIGINS` server, lalu **Restart**.
+
+---
+
+## 8. Isi secrets/vars API_BASE_URL, WS_BASE_URL, GOOGLE_WEB_CLIENT_ID
+
+**Selesai bila:** `Build APK` membaca nilai yang benar (lihat log "API_BASE_URL = …").
+
+Repo → **Settings → Secrets and variables → Actions**:
+
+Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
+(Settings → Secrets and variables → Actions → tab **Variables**):
+
+| Nama | Nilai |
+|---|---|
+| `API_BASE_URL` | `https://api.domain-anda.com/api` |
+| `WS_BASE_URL` | `wss://api.domain-anda.com/ws` |
+| `GOOGLE_WEB_CLIENT_ID` | `…apps.googleusercontent.com` (tipe **Web**) |
+
+> Workflow membaca **Secrets lebih dulu, lalu Variables** — isi salah satu saja sudah cukup.
+> `WS_BASE_URL` diturunkan otomatis dari `API_BASE_URL` bila kosong.
+
+---
+
+## 9. Jalankan "Build APK" → unduh APK, cocokkan SHA-1 di summary
+
+**Selesai bila:** artifact `MiyoChat-release.apk` terunduh dan SHA-1 di summary Build APK
+**sama** dengan SHA-1 di summary Setup Keystore.
+
+1. Actions → **Build APK** → **Run workflow** (branch `main`).
+2. Tunggu ±10–15 menit (build pertama mengunduh Gradle + Flutter).
+3. Buka run → **Summary** → periksa blok:
+   ```text
+   Package name : com.miyochat.app
+   SHA-1        : AB:CD:…   ← harus sama dengan langkah 2
+   SHA-256      : 12:34:…
+   ```
+   - Bila muncul **⚠️ PERINGATAN: APK DITANDATANGANI DEBUG KEY**, berarti `KEYSTORE_BASE64`
+     belum terbaca. Periksa nama secret.
+4. Unduh artifact → pasang APK di HP (izinkan "Install unknown apps").
+5. Buka aplikasi → **Lanjutkan dengan Google** → pilih username → mulai chat.
+
+### Uji fungsional minimum (perlu perangkat)
+
+- [ ] Login Google berhasil (bukan DEVELOPER_ERROR).
+- [ ] Bisa membuat username & masuk ke daftar chat.
+- [ ] Buka web di browser → QR muncul → scan dari HP → **layar konfirmasi label** → setujui.
+- [ ] Browser masuk otomatis, daftar chat web tampil.
+- [ ] Kirim pesan dari HP → muncul di web dalam < 2 detik, centang berubah.
+- [ ] Kirim gambar dari web → tampil di HP setelah dekripsi.
+- [ ] Tutup HP (offline) → kirim dari web → buka HP → pesan masuk saat reconnect.
+- [ ] Buka dua akun berbeda → percakapan tidak bisa diakses akun ketiga.
+- [ ] Push: matikan layar HP → kirim pesan → notifikasi generik muncul (bila FCM disetel).
+- [ ] Ganti tema di Pengaturan → seluruh UI berubah, teks tetap terbaca.
+
+---
+
+## 10. Troubleshooting Google Sign-In
+
+| Pesan | Arti | Perbaikan |
+|---|---|---|
+| `ApiException: 10` / `DEVELOPER_ERROR` | **SHA-1 atau package name tidak cocok** | Daftarkan SHA-1 dari summary **Build APK** (bukan dari keystore lama). Pastikan package `com.miyochat.app` di OAuth Android & Firebase |
+| `ApiException: 12500` | OAuth consent belum diisi | Lengkapi OAuth consent screen |
+| `ApiException: 12501` | Dibatalkan pengguna | Normal |
+| `ApiException: 7` | Tidak ada jaringan / Play Services | Coba perangkat dengan Play Store |
+| ID token `null` | `serverClientId` kosong / tipe client salah | `GOOGLE_WEB_CLIENT_ID` harus tipe **Web** |
+| Workflow tidak muncul di tab Actions | Actions nonaktif | Settings → Actions → General → **Allow all actions** → Save |
+| Server: `401 Token Google tidak valid` | `GOOGLE_CLIENT_ID` server ≠ Web client | Samakan nilainya |
+| Server: `401 audience mismatch` | APK memakai Web client lain | Cek secret `GOOGLE_WEB_CLIENT_ID` |
+| Login OK di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan keduanya, atau pakai keystore release |
+| Web tidak bisa connect | `CORS_ORIGINS` belum memuat domain Vercel | Tambahkan lalu restart server |
+| WebSocket gagal (`wss`) | Reverse proxy tidak meneruskan upgrade | Lihat DEPLOYMENT.md |
+
+---
+
+## Setelah semuanya jalan
+
+- [ ] Ganti `JWT_SECRET` hanya bila Anda siap semua pengguna login ulang.
+- [ ] Backup MongoDB secara berkala.
+- [ ] Pantau `/api/health` dan `/healthz`.
+- [ ] Baca [../docs/E2EE.md](E2EE.md) dan [DECISIONS.md](DECISIONS.md) untuk batasan yang perlu
+      diketahui pengguna.
+- [ ] Jangan pernah menjalankan **Setup Keystore** lagi.

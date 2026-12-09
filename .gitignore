@@ -1,6 +1,56 @@
+# Dependensi
 **/node_modules
 **/.next
+**/.turbo
+**/dist
+**/build
+
+# Rahasia & konfigurasi lokal
 **/.env
 **/.env.local
+**/.env.*.local
+!**/.env.example
+mobile/android/key.properties
+mobile/android/app/*.jks
+mobile/android/app/*.keystore
+mobile/android/app/google-services.json
+keystore-miyochat/
+*.jks
+*.keystore
+!tools/**/*.jks
+
+# Flutter / Dart
 mobile/.dart_tool
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
 mobile/build
+mobile/android/.gradle
+mobile/android/local.properties
+mobile/ios/Pods
+.pub-cache
+
+# TypeScript incremental
+*.tsbuildinfo
+
+# Node untuk rasterisasi SVG (besar, di-install ulang oleh build_assets.sh)
+tools/render/node_modules/
+
+# Catatan: branding/out/*.png SENGAJA di-commit karena README.md memakai
+# banner dari folder itu; jalankan `SKIP_FLUTTER=1 bash tools/build_assets.sh`
+# bila ingin membuatnya ulang.
+
+# Catatan: web/public/*.png & mobile/assets/icon/*.png SENGAJA di-commit
+# agar aplikasi bisa di-build tanpa menjalankan rasterisasi lebih dulu.
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Output tools/gen-keystore.sh (lokal)
+keystore-base64.txt
+passwords.txt
+SHA-1-SHA-256.txt

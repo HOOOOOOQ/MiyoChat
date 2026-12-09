@@ -1,0 +1,178 @@
+# Keputusan Teknis (ADR ringkas)
+
+Setiap keputusan diambil tanpa bertanya ke pemilik proyek, sesuai instruksi.
+Alasan ditulis di sini agar bisa ditinjau ulang.
+
+## D1 — E2EE: X25519 (Flutter) + P-256 (Web)
+
+**Keputusan:** Perangkat punya keypair ECDH; algoritma disimpan per perangkat.
+Flutter memakai X25519 (`cryptography`), web memakai P-256 (WebCrypto) karena X25519 belum
+tersedia di Safari dan Chrome stabil lama.
+
+**Alasan:** WebCrypto adalah satu-satunya jalur yang memungkinkan kunci privat
+*non-extractable* di browser — ini lebih penting daripada keseragaman kurva.
+Server menyimpan `algorithm` sehingga klien tahu batas kompatibilitasnya.
+
+**Konsekuensi:** Envelope hanya dibuat untuk perangkat yang punya kunci dengan algoritma yang
+bisa dipakai pengirim. Web tidak mengirim ke perangkat X25519 dan sebaliknya. UI menampilkan
+"🔒 Tidak bisa didekripsi" alih-alih crash. Didokumentasikan sebagai batasan.
+
+## D2 — Content key per pesan + wrap per perangkat
+
+**Keputusan:** Satu AES-256-GCM content key per pesan, di-wrap sekali per perangkat penerima.
+
+**Alasan:** Isi pesan hanya dienkripsi sekali (hemat untuk pesan panjang & fan-out banyak
+perangkat), sekaligus memberi sebagian forward secrecy per pesan. Alternatif (enkripsi penuh per
+perangkat) membuat ukuran pesan × jumlah perangkat.
+
+## D3 — WebSocket auth lewat pesan pertama
+
+**Keputusan:** `?auth=` dihapus. Koneksi mengirim `{event:"auth"}` sebagai paket pertama, dengan
+batas waktu 10 detik.
+
+**Alasan:** Query string bocor ke access log, referer, dan histori proxy. Cookie tidak dipakai
+karena klien Android memakai Bearer token. Biaya: satu round-trip tambahan + kompleksitas
+timeout — layak ditukar.
+
+## D4 — Refresh token opaque + hash di MongoDB
+
+**Keputusan:** Refresh token berupa 48 byte acak (bukan JWT), disimpan sebagai SHA-256, dirotasi
+tiap pemakaian, dan mendeteksi reuse.
+
+**Alasan:** Token opaque bisa dicabut seketika (JWT tidak). Deteksi reuse memberi sinyal
+pencurian token. Biaya: satu query DB per refresh — dapat diterima.
+
+## D5 — Media di disk privat + URL bertanda tangan
+
+**Keputusan:** `UPLOAD_DIR` (default `/home/container/uploads` di Pterodactyl), nama file acak,
+mode 0600, akses via `?exp=&sig=` HMAC-SHA256 berumur 300 detik.
+
+**Alasan:** Pterodactyl tidak menyediakan object storage S3 dan web root tidak boleh publik.
+URL bertanda tangan membuat `<img src>` dan download manager bekerja tanpa header Authorization,
+sambil tetap mencegah akses tebak-tebakan. Alternatif (S3 presigned) ditunda.
+
+## D6 — Push FCM generik, opsional
+
+**Keputusan:** `firebase-admin` diinisialisasi hanya bila `FIREBASE_SERVICE_ACCOUNT_BASE64` ada.
+Isi notifikasi generik: "Pesan baru. Buka aplikasi untuk membacanya."
+
+**Alasan:** Server tidak bisa membaca pesan (E2EE), jadi tidak mungkin membuat pratinjau.
+Server harus tetap hidup tanpa Firebase agar pengguna Pterodactyl bisa deploy tanpa akun FCM.
+
+## D7 — 21 tema dari satu sumber (`design/themes.json`)
+
+**Keputusan:** `tools/gen-themes.mjs` menghasilkan `web/src/app/themes.generated.css` dan
+`mobile/lib/themes/theme_catalog.dart` dari satu file JSON.
+
+**Alasan:** Instruksi meminta 21 tema "nyata" yang sama di web & Android. Menduplikasi 42 palet
+secara manual pasti akan menyimpang. Gradien disimpan sebagai `bubbleOutGradient` di Dart.
+
+**Kontras:** Semua pasangan warna diuji ≥ 3:1 (bubble) dan ≥ 4.5:1 (teks utama) — lihat
+`mobile/test/widget_test.dart` dan skrip verifikasi di riwayat PR.
+
+## D8 — Aset brand dari SVG, dengan 3 renderer
+
+**Keputusan:** `tools/build_assets.sh` mencoba `rsvg-convert` → ImageMagick → `sharp` (npm
+fallback), dan **memvalidasi renderer dengan gambar uji** sebelum dipakai.
+
+**Alasan:** ImageMagick sering terpasang tanpa delegate rsvg (justru terjadi di sandbox ini) dan
+menghasilkan error yang membingungkan. Probe kecil membuat skrip gagal cepat dengan pesan jelas.
+Aset PNG hasil render di-commit agar build Android tidak bergantung pada tool image saat runtime.
+
+## D9 — `flutter create` dijalankan di CI, bukan di-commit
+
+**Keputusan:** `mobile/android/` tidak ada di repo. Workflow menjalankan
+`flutter create --platforms=android --org com.miyochat --project-name miyochat .` bila belum ada,
+lalu `tools/patch_android.sh`.
+
+**Alasan:** Mengikuti kondisi awal repo (android/ belum ada) dan menghindari konflik versi
+template Gradle antar versi Flutter. `patch_android.sh` idempoten dan diuji pada Gradle Groovy
+**dan** Kotlin DSL.
+
+## D10 — Signing: secrets, dengan fallback debug yang berisik
+
+**Keputusan:** Bila `KEYSTORE_BASE64` ada → keystore release. Bila tidak → build tetap jalan
+dengan debug signing dan workflow mencetak peringatan besar + SHA-1 APK tersebut.
+
+**Alasan:** Pengguna yang baru mulai tetap bisa mendapatkan APK untuk uji; tetapi tidak boleh
+mengira itu APK produksi. SHA-1 selalu dicetak dari **APK hasil build**, bukan dari keystore —
+itu satu-satunya cara memastikan yang didaftarkan di Google benar-benar cocok.
+
+## D11 — Keamanan input: Zod `.strict()` + cek ObjectId
+
+**Keputusan:** Semua body divalidasi Zod dengan `.strict()` (field tak dikenal ditolak), semua
+parameter id dicek `ObjectId` 24-hex sebelum query Mongoose.
+
+**Alasan:** Mencegah overposting dan mencegah `CastError` bocor sebagai 500 (yang juga bisa
+dipakai untuk membedakan id valid/invalid).
+
+## D12 — Rate limit berlapis, normalisasi IPv6
+
+**Keputusan:** Global 300/15mnt/IP, auth 20/15mnt, pairing 10/15mnt, tulis 120/mnt/user
+(per userId bila login). IP IPv6 dinormalisasi ke /64.
+
+**Alasan:** Tanpa normalisasi, penyerang bisa memutar alamat dalam /64 yang sama untuk
+melewati limit, sementara satu pengguna IPv6 jujur bisa memblokir seluruh /64-nya.
+
+## D13 — Tanpa panggilan suara/video
+
+Sesuai instruksi. Tidak ada dependensi WebRTC, tidak ada signaling, tidak ada izin mikrofon.
+Tombol panggilan tidak ditampilkan agar tidak menyesatkan.
+
+## D14 — Bahasa
+
+Kode & komentar: Bahasa Indonesia singkat untuk logika penting. Nama variabel/API: Inggris.
+Dokumentasi pengguna: Bahasa Indonesia.
+
+---
+
+## D15 — Perbaikan pada ronde verifikasi akhir
+
+| Masalah | Keputusan |
+|---|---|
+| `authRouter` di-mount di `/auth` padahal path-nya sudah `/auth/*` → semua login 404 | Mount di root router; rate limit `/auth` dipindah ke dalam router (`authRouter.use('/auth', authRateLimit)`) |
+| `ZodError` dari `.parse()` di dalam handler tampil sebagai 500 | Ditambah `toHttpError()` + wrapper `withValidation()` → konsisten 400 dengan `details` |
+| Mongo tidak terjangkau → respons 500 bocor stack | Dipetakan ke **503** "Database sedang tidak tersedia" |
+| `patch_android.sh`: Groovy dapat `buildscript` kedua; KTS `buildscript` jatuh setelah `apply plugin` | Classpath digabung ke `buildscript.dependencies` yang sudah ada (`// miyochat-patch-root-line`); KTS tanpa buildscript disisipkan di awal file |
+| `patch_android.sh` tidak membersihkan patch FCM saat `GOOGLE_SERVICES_JSON_BASE64` dihapus | Jalur `else` menghapus `apply plugin` + baris classpath + `google-services.json` |
+| `RealtimeService._scheduleReconnect` bisa terpanggil ganda (sink close → onDone) | Guard `_retryTimer.isActive`, lepas listener sebelum tutup kanal |
+| `sendWithAck` crash bila `clientMessageId` null | Validasi tipe → `ArgumentError`, bukan `TypeError` |
+| Antrean offline membuang pesan baru saat penuh (50) | Buang pesan **terlama**; `ping` tidak pernah diantre |
+| Kontras teks 4 tema gagal WCAG AA (anime 2.83, aurora 4.15, retro-90s 4.12, neon-blue 4.41) | `design/themes.json` disetel: anime → teks gelap `#2A1B33`; aurora → gradien `#0D7361→#3E31A0` + teks putih; retro-90s → `#0E7D7F`; neon-blue → gradien `#48B8FA→#9A88FF` + teks `#0A0F1F`. Hasil: **21/21 tema ≥ 4.5:1** (terburuk 4.88) |
+| `branding/out/` di-ignore padahal README memakai bannernya | `branding/out/*.png` di-commit (776 KB) |
+| `*.tsbuildinfo` ikut ter-commit | Ditambahkan ke `.gitignore` |
+
+---
+
+## Verifikasi yang sudah dijalankan
+
+| Perintah | Hasil |
+|---|---|
+| `cd server && npm test` | **22 tes: 13 lulus, 0 gagal, 9 integrasi di-skip** (tanpa MongoDB) |
+| `cd web && npx tsc --noEmit` | lulus, 0 error |
+| `cd web && npm run build` | lulus (7 halaman statis) |
+| `SKIP_FLUTTER=1 bash tools/build_assets.sh` | semua PNG/ICO dibuat (renderer: sharp) |
+| `bash tools/patch_android.sh` pada project Groovy & Kotlin DSL | lulus, idempoten 2 arah (dengan/tanpa `google-services.json`, 3× jalan) |
+| `bash -n tools/*.sh` | sintaks valid |
+| `node tools/gen-themes.mjs` | 21 tema → CSS + Dart |
+| `python3 tools/check-contrast.py` | **21/21 tema ≥ 4.5:1** (terburuk 4.88) |
+| `python3 tools/check-dart.py` | **22 berkas Dart bersih** (import, dependensi, Provider, kurung) |
+| `flutter analyze` / `flutter test` | **TIDAK dijalankan** — Flutter SDK tidak ada di sandbox |
+| Smoke test HTTP `createApp()` (health, meta, validasi 400, 401, 503 DB-down) | lulus |
+| Google Sign-In / FCM / scan QR / E2EE antar perangkat | **Perlu uji di perangkat** |
+
+---
+
+---
+
+## D16 — Verifikasi yang tidak bisa dijalankan di sandbox ini
+
+| Percobaan | Hasil |
+|---|---|
+| `flutter analyze` / `flutter test` | **Gagal dijalankan.** Dart/Flutter SDK hanya tersedia dari `storage.googleapis.com` (diblokir jaringan sandbox); `pub.dev` juga diblokir. Clone `github.com/flutter/flutter` berhasil, tetapi `flutter` butuh mengunduh Dart SDK dari host terblokir itu. Satu-satunya SDK Dart yang ter-commit di GitHub adalah build **Windows** (`dart.exe`), tidak bisa dipakai di Linux. |
+| Menjalankan workflow GitHub Actions | **Gagal.** `gh workflow run` → HTTP 404, `actions/workflows` → `total_count: 0`, `actions/permissions` → 403. Diuji ulang **setelah repo dijadikan privat**: tetap 0 workflow, dan push nyata ke `main` (commit probe `4b4d6c5`, lalu di-revert `59bdde1` — tree identik dengan base) **tidak memicu run apa pun**. Kesimpulan: **GitHub Actions nonaktif di repo/akun ini**, bukan masalah izin file. |
+| Mengubah repo jadi privat | **Gagal dari sandbox** (`PATCH /repos` → 403), tetapi **dilakukan manual oleh pengguna** — sekarang `private=true` ✅. Artifact keystore tidak lagi dapat diunduh publik. |
+
+Kompensasi: dibuat `tools/check-dart.py` untuk menangkap kelas kesalahan yang paling sering lolos
+tanpa SDK, dan sudah dijalankan di CI sebelum `flutter analyze`. Alat ini menemukan satu bug nyata
+(`firstOrNull` tanpa `package:collection` di `qr_scan_screen.dart`) yang sudah diperbaiki.

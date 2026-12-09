@@ -1,21 +1,75 @@
 name: miyochat
-description: MiyoChat Android messenger
+description: MiyoChat — chat ringan dengan enkripsi end-to-end per perangkat.
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
+
 environment:
   sdk: '>=3.4.0 <4.0.0'
+
 dependencies:
   flutter:
     sdk: flutter
+  # Autentikasi Google (ID token diverifikasi di server, tanpa client secret)
   google_sign_in: ^6.2.2
+  # HTTP + WebSocket
   http: ^1.2.2
   web_socket_channel: ^3.0.1
-  mobile_scanner: ^6.0.2
+  # Penyimpanan token & kunci privat (Keystore/Keychain)
+  flutter_secure_storage: ^9.2.2
+  # Preferensi tema
   shared_preferences: ^2.3.3
+  # State management minimal
   provider: ^6.1.2
+  # Scan QR perangkat tertaut
+  mobile_scanner: ^6.0.2
+  # E2EE: X25519 + HKDF-SHA256 + AES-256-GCM (pure Dart, tanpa plugin native)
+  cryptography: ^2.7.0
+  # ID unik untuk clientMessageId / nama file
+  uuid: ^4.5.1
+  # Folder dokumen untuk menyimpan file hasil dekripsi
+  path_provider: ^2.1.5
+  # Pemilih gambar/file dari perangkat
+  image_picker: ^1.1.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  # Generator ikon launcher (dijalankan tools/build_assets.sh)
+  flutter_launcher_icons: ^0.14.1
+  # Generator splash native
+  flutter_native_splash: ^2.4.3
+
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icon/
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Ikon launcher: dibuat dari branding/logo-*.svg lewat tools/build_assets.sh.
+# Adaptive icon memakai foreground/background terpisah (area aman 66%).
+# ─────────────────────────────────────────────────────────────────────────────
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: 'assets/icon/icon.png'
+  adaptive_icon_background: 'assets/icon/background.png'
+  adaptive_icon_foreground: 'assets/icon/foreground.png'
+  adaptive_icon_monochrome: 'assets/icon/monochrome.png'
+  min_sdk_android: 23
+  remove_alpha_ios: true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Splash native: gradient brand + logo. Android 12+ memakai format sendiri.
+# ─────────────────────────────────────────────────────────────────────────────
+flutter_native_splash:
+  color: '#1A1033'
+  background_image: 'assets/icon/splash.png'
+  android: true
+  ios: false
+  web: false
+  fullscreen: false
+  android_12:
+    color: '#1A1033'
+    image: 'assets/icon/icon.png'
+    icon_background_color: '#1A1033'

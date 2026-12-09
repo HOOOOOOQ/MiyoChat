@@ -1,70 +1,124 @@
-# MiyoChat — full-stack starter
+<div align="center">
 
-MiyoChat is a WhatsApp-style messaging project with:
-- Android app: Flutter
-- Web app: Next.js (Vercel)
-- API + realtime: Node.js, Express, `ws` (Pterodactyl)
-- Database: MongoDB / Mongoose
-- Android sign-in: Google Sign-In, followed by username setup
-- Web linking: QR pairing approved from the authenticated Android app
-- Voice/video calling: intentionally deferred
+<img src="branding/out/og-banner.png" alt="MiyoChat — Chat, simply. End-to-end encrypted." width="100%" />
 
-This is a runnable **starter implementation**, not a finished production messenger. It includes the main auth, chat, realtime, pairing, and theme foundations. Media storage, push notifications, E2EE, abuse controls, and production deployment hardening still need to be added.
+# MiyoChat
 
-## 1. Backend setup
+**Chat, simply. End-to-end encrypted.**
 
-1. Create a MongoDB database (Atlas or self-hosted).
-2. Copy `server/.env.example` to `server/.env` and fill in values.
-3. In `server/`, run `npm install` then `npm run dev`.
-4. The server listens on `PORT` and serves REST under `/api` plus WebSocket at `/ws`.
+Flutter (Android) · Next.js (Web) · Node.js + Express + `ws` (API) · MongoDB
 
-```bash
-cd server
-cp .env.example .env
-npm install
-npm run dev
+<a href="docs/SETUP-CHECKLIST.md"><strong>🚀 Mulai dari nol (hanya HP/browser) →</strong></a>
+
+</div>
+
+---
+
+## Apa itu MiyoChat?
+
+Messenger ringan yang serius soal privasi:
+
+- **E2EE per perangkat** — X25519 + HKDF-SHA256 + AES-256-GCM. Kunci privat tidak pernah
+  meninggalkan perangkat (Keystore/Keychain di Android, IndexedDB non-extractable di web).
+- **Tautkan browser lewat QR** — tanpa password. Token polling dipisah dari token QR.
+- **21 tema nyata** — Liquid Glass, Manga, Cyberpunk, Pixel Art, Sakura Pink, … dengan palet,
+  radius, gaya bubble, dan blur yang sama persis di web & Android.
+- **Status kirim/baca** — terkirim, sampai, dibaca; indikator mengetik; pagination cursor.
+- **Lampiran terenkripsi** — maks 10 MB, dienkripsi di klien, kunci dikirim di dalam pesan.
+- **Push FCM generik** — isi notifikasi tidak pernah memuat pesan (server tidak bisa membacanya).
+
+> **Tanpa panggilan suara/video.** Itu keputusan produk, bukan keterbatasan yang disembunyikan.
+
+## Arsitektur
+
+```text
+┌────────────────────┐        ┌────────────────────┐
+│  Android (Flutter) │        │   Web (Next.js)    │
+│  secure storage    │        │  memory token +    │
+│  X25519 keypair    │        │  IndexedDB keys    │
+└─────────┬──────────┘        └─────────┬──────────┘
+          │ HTTPS + WSS                   │ HTTPS + WSS
+          ▼                               ▼
+    ┌──────────────────────────────────────────────┐
+    │  miyochat-server (Node 20, Express, ws)      │
+    │  REST /api · WS /ws (auth pesan pertama)     │
+    │  MongoDB: user, device, ciphertext, media    │
+    │  Disk privat UPLOAD_DIR + URL bertanda tangan│
+    └──────────────────────────────────────────────┘
+                          │
+        ┌─────────────────┼─────────────────┐
+        ▼                 ▼                 ▼
+   MongoDB Atlas     FCM (opsional)    Google OAuth
 ```
 
-Generate a strong JWT secret, use HTTPS/WSS in production, and never commit `.env`.
+## Struktur repo
 
-## 2. Web setup
-
-```bash
-cd web
-cp .env.example .env.local
-npm install
-npm run dev
+```text
+branding/            SVG sumber: logo, adaptive icon, banner, OG, splash
+design/themes.json   Sumber tunggal 21 tema (web + Flutter digenerate dari sini)
+tools/               build_assets.sh, patch_android.sh, gen-keystore.sh,
+                     gen-themes.mjs, check-contrast.py, check-dart.py, make-ico.mjs
+server/              Express + ws + Mongoose, tes node:test
+web/                 Next.js 15 App Router
+mobile/              Flutter (android/ dibuat oleh CI)
+docs/                API, WEBSOCKET, DEPLOYMENT, E2EE, DECISIONS, APK, SETUP-CHECKLIST
+.github/workflows/   setup-keystore.yml, build-apk.yml
 ```
 
-Set `NEXT_PUBLIC_API_URL` to the backend HTTPS URL and `NEXT_PUBLIC_WS_URL` to its WSS URL. Deploy the `web/` directory as a Vercel project.
-
-## 3. Android setup
-
-Install Flutter, then:
+## Mulai cepat (lokal)
 
 ```bash
-cd mobile
-flutter pub get
-flutter run
+# 1. Server
+cd server && cp .env.example .env      # isi MONGODB_URI, JWT_SECRET, GOOGLE_CLIENT_ID
+npm install && npm run dev             # http://0.0.0.0:3000
+
+# 2. Web
+cd web && cp .env.example .env.local
+npm install && npm run dev             # http://localhost:3001
+
+# 3. Android
+cd mobile && flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api \
+            --dart-define=WS_BASE_URL=ws://10.0.2.2:3000/ws \
+            --dart-define=GOOGLE_WEB_CLIENT_ID=xxx.apps.googleusercontent.com
 ```
 
-Configure Google Sign-In in your Google Cloud/Firebase project. Add the Android package name and SHA-1/SHA-256 fingerprints. Set `GOOGLE_WEB_CLIENT_ID` in `mobile/lib/config/app_config.dart` to the **Web OAuth client ID**. Backend `GOOGLE_CLIENT_ID` must match that audience. Do not put a Google client secret in the app.
+Untuk build APK + SHA-1 Google Sign-In, ikuti **[docs/SETUP-CHECKLIST.md](docs/SETUP-CHECKLIST.md)**
+(10 langkah, dirancang untuk pengguna yang hanya punya HP + browser).
 
-## 4. QR device-link flow
+## Dokumentasi
 
-1. The web page asks the backend to create a short-lived pairing session.
-2. Backend returns a random one-time pairing token and a QR payload (`miyochat://link?token=...`).
-3. Android, already authenticated, scans the QR and submits the token over HTTPS.
-4. Android shows a confirmation screen, then calls approve.
-5. Backend marks the pairing approved and creates a browser session token.
-6. Web polls the pairing status, receives the browser token once, and connects to REST/WS.
+| Dokumen | Isi |
+|---|---|
+| [docs/SETUP-CHECKLIST.md](docs/SETUP-CHECKLIST.md) | Dari nol: repo → keystore → Google → Firebase → deploy → APK |
+| [docs/API.md](docs/API.md) | Semua endpoint REST, payload, dan error |
+| [docs/WEBSOCKET.md](docs/WEBSOCKET.md) | Protokol realtime, auth pesan pertama, status |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Pterodactyl, Vercel, MongoDB, reverse proxy |
+| [docs/E2EE.md](docs/E2EE.md) | Skema kripto + **batasan jujur** |
+| [docs/APK.md](docs/APK.md) | Keystore, SHA-1/SHA-256, signing, troubleshooting |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Keputusan teknis & alasannya |
 
-The QR contains only a short-lived pairing token, never a password or permanent JWT. In production, add rate limits, origin checks, device labels, audit logs, and a user-visible approval screen.
+## Status verifikasi (jujur)
 
-## 5. Important limitations before public launch
+| Bagian | Status |
+|---|---|
+| `server` — `npm test` | ✅ 13 tes lulus (validasi, HMAC media, kripto token); 9 tes integrasi **di-skip** (sandbox tanpa MongoDB, dijalankan otomatis di CI bila tersedia) |
+| `web` — `tsc --noEmit`, `next build` | ✅ lulus |
+| `tools/build_assets.sh` | ✅ menghasilkan semua PNG (renderer sharp; fallback rsvg/ImageMagick) |
+| `tools/patch_android.sh` | ✅ diuji pada project Gradle Groovy & Kotlin DSL, idempoten 2 arah |
+| `python3 tools/check-contrast.py` | ✅ 21/21 tema lolos WCAG AA (terburuk 4.88:1) |
+| `python3 tools/check-dart.py` | ✅ 22 berkas Dart: import, dependensi, Provider, kurung — bersih |
+| `mobile` — `flutter analyze` / `flutter test` | ⚠️ **belum dijalankan** (Flutter SDK tidak tersedia di sandbox) |
+| Google Sign-In, FCM, scan QR, E2EE antar perangkat | ⚠️ **perlu uji di perangkat** |
 
-- WebSocket authentication uses a short-lived access JWT in the `auth` query parameter for simplicity. Prefer a secure cookie or first-message auth in production.
-- Messages are stored as plaintext in MongoDB in this starter. This is **not end-to-end encryption**.
-- The sample upload route is not implemented; add private object storage and signed URLs.
-- Add push notifications (FCM/APNs), moderation/reporting, spam controls, backups, monitoring, and automated tests.
-- Use a reverse proxy with TLS and WebSocket upgrade support on Pterodactyl.
+Lihat [docs/DECISIONS.md § Verifikasi](docs/DECISIONS.md#verifikasi-yang-sudah-dijalankan) untuk detail.
+
+## Lisensi aset
+
+Semua logo, banner, dan ikon dibuat orisinal untuk proyek ini (SVG murni di `branding/`).
+Tidak ada karakter atau merek pihak ketiga.
+
+## ⚠️ Sebelum menjalankan workflow
+
+Aktifkan **GitHub Actions**: Settings → Actions → General → **Allow all actions**.
+Repo sudah privat ✅ (artifact keystore aman), tetapi Actions harus dinyalakan manual.

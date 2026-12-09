@@ -1,88 +1,155 @@
 import { Router } from 'express';
-import { User, Device, Conversation, Message } from './models.js';
-import { verifyGoogleIdToken, signAccessToken, requireAuth } from './auth.js';
-import { createPairing, approvePairing, pairingStatus } from './pairing.js';
+import { requireAuth, publicUser } from './auth.js';
+import { Conversation, Device, DeviceKey, Pairing, RefreshToken } from './models.js';
+import { asyncHandler, badRequest, notFound } from './errors.js';
+import { assertObjectId } from './errors.js';
+import { approvePairing } from './pairing.js';
+import { pairingApproveSchema, withValidation } from './validate.js';
+import { pairRateLimit } from './middleware/rate-limits.js';
+import { authRouter } from './routes/auth.js';
+import { devicesRouter } from './routes/devices.js';
+import { conversationsRouter } from './routes/conversations.js';
+import { messagesRouter } from './routes/messages-router.js';
+import { pairingRouter } from './routes/pairing-routes.js';
+import { features } from './config.js';
+import { pushEnabled } from './push.js';
+import { recipientKeysForConversation, devicesWithoutKeys } from './device-keys.js';
+import { registerDeviceKey } from './device-keys.js';
 
 export const router = Router();
 
-router.get('/health', (_req, res) => res.json({ ok: true, service: 'miyochat-api' }));
+router.get('/health', (_req, res) =>
+  res.json({
+    ok: true,
+    service: 'miyochat-api',
+    time: new Date().toISOString(),
+    features: { push: pushEnabled(), e2ee: 'x25519+aes-256-gcm' }
+  })
+);
 
-router.post('/auth/google', async (req, res) => {
-  try {
-    const profile = await verifyGoogleIdToken(req.body.idToken);
-    let user = await User.findOne({ googleSub: profile.googleSub });
-    if (!user) user = await User.create(profile);
-    else {
-      user.email = profile.email; user.displayName = profile.displayName; user.photoUrl = profile.photoUrl;
-      await user.save();
+// Autentikasi — path di authRouter sudah memuat prefix /auth, jadi di-mount
+// di root router; rate limit ketat hanya dipasang untuk prefix itu.
+router.use(authRouter);
+
+// Konversasi & pesan
+router.use(conversationsRouter);
+router.use(messagesRouter);
+
+// Perangkat, kunci E2EE, media, push token
+router.use(devicesRouter);
+
+// QR pairing publik (tanpa login) — dibuat dengan secret polling terpisah.
+router.use(pairingRouter);
+
+/**
+ * HP yang sudah login menyetujui pairing setelah pengguna melihat layar konfirmasi.
+ * Token QR hanya boleh dipakai sekali; browser token dikembalikan lewat polling.
+ */
+router.post(
+  '/devices/pairing/approve',
+  requireAuth,
+  pairRateLimit,
+  withValidation(async (req, res) => {
+    const body = pairingApproveSchema.parse(req.body ?? {});
+    // Daftarkan kunci publik perangkat browser yang tertaut bila dikirim.
+    const result = await approvePairing({
+      token: body.token,
+      user: req.user,
+      label: body.label,
+      platform: body.platform,
+      deviceId: req.device?._id
+    });
+    if (req.body?.publicKey) {
+      await registerDeviceKey({
+        userId: req.user._id,
+        deviceId: result.device.id,
+        publicKey: String(req.body.publicKey),
+        algorithm: req.body?.algorithm === 'p256' ? 'p256' : 'x25519'
+      });
     }
-    return res.json({ accessToken: signAccessToken(user), user: publicUser(user), needsUsername: !user.usernameSet });
-  } catch (e) {
-    return res.status(401).json({ error: e.message || 'Google sign-in failed' });
-  }
-});
+    res.json(result);
+  })
+);
 
-router.post('/auth/username', requireAuth, async (req, res) => {
-  const username = String(req.body.username || '').trim().toLowerCase();
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) return res.status(400).json({ error: 'Username must be 3–20 characters: a-z, 0-9, underscore' });
-  try {
-    req.user.username = username; req.user.usernameSet = true; await req.user.save();
-    return res.json({ user: publicUser(req.user) });
-  } catch {
-    return res.status(409).json({ error: 'Username is already taken' });
-  }
-});
+/** Riwayat perangkat tertaut: daftar + cabut (logout paksa dari browser). */
+router.get(
+  '/devices',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const devices = await Device.find({ userId: req.user._id }).sort({ createdAt: -1 }).lean();
+    const keys = await DeviceKey.find({ userId: req.user._id }).select('deviceId').lean();
+    const withKey = new Set(keys.map((k) => String(k.deviceId)));
+    res.json({
+      devices: devices.map((d) => ({
+        id: String(d._id),
+        label: d.label,
+        platform: d.platform,
+        lastSeenAt: d.lastSeenAt || null,
+        revokedAt: d.revokedAt || null,
+        createdAt: d.createdAt,
+        hasE2eeKey: withKey.has(String(d._id)),
+        current: req.device ? String(req.device._id) === String(d._id) : false
+      }))
+    });
+  })
+);
 
-router.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
-
-router.post('/devices/pairing', async (_req, res) => {
-  const data = await createPairing();
-  res.json(data);
-});
-router.get('/devices/pairing/:token', async (req, res) => res.json(await pairingStatus(req.params.token)));
-router.post('/devices/pairing/approve', requireAuth, async (req, res) => {
-  try {
-    await approvePairing(String(req.body.token || ''), req.user, String(req.body.label || 'MiyoChat Web'));
+router.delete(
+  '/devices/:id',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const deviceId = assertObjectId(req.params.id, 'deviceId');
+    const device = await Device.findOne({ _id: deviceId, userId: req.user._id, revokedAt: null });
+    if (!device) throw notFound('Perangkat tidak ditemukan');
+    if (req.device && String(req.device._id) === String(device._id)) {
+      throw badRequest('Tidak bisa mencabut perangkat yang sedang dipakai — gunakan logout');
+    }
+    device.revokedAt = new Date();
+    await device.save();
+    await RefreshToken.updateMany({ deviceId: device._id, revokedAt: null }, { revokedAt: new Date() });
+    await Pairing.deleteMany({ browserDeviceId: device._id });
     res.json({ ok: true });
-  } catch (e) { res.status(400).json({ error: e.message }); }
-});
+  })
+);
 
-router.get('/devices', requireAuth, async (req, res) => {
-  const devices = await Device.find({ userId: req.user._id, revokedAt: null }).select('-__v');
-  res.json({ devices });
-});
-router.delete('/devices/:id', requireAuth, async (req, res) => {
-  const device = await Device.findOneAndUpdate(
-    { _id: req.params.id, userId: req.user._id, revokedAt: null },
-    { revokedAt: new Date() }, { new: true }
-  );
-  if (!device) return res.status(404).json({ error: 'Device not found' });
-  res.json({ ok: true });
-});
+/**
+ * Kunci publik perangkat peserta percakapan.
+ * GET /e2ee/keys?conversationId=...  (atau POST { conversationId })
+ */
+router.get(
+  '/e2ee/keys',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const conversationId = assertObjectId(req.query.conversationId, 'conversationId');
+    const keys = await recipientKeysForConversation({ conversationId, userId: req.user._id });
+    res.json({ algorithm: 'x25519', keys, generatedAt: new Date().toISOString() });
+  })
+);
 
-router.post('/conversations/direct', requireAuth, async (req, res) => {
-  const username = String(req.body.username || '').toLowerCase();
-  const other = await User.findOne({ username, usernameSet: true });
-  if (!other) return res.status(404).json({ error: 'User not found' });
-  if (String(other._id) === String(req.user._id)) return res.status(400).json({ error: 'Cannot start chat with yourself' });
-  const participants = [req.user._id, other._id].sort((a,b) => String(a).localeCompare(String(b)));
-  let conversation = await Conversation.findOne({ type: 'direct', participants: { $all: participants, $size: 2 } });
-  if (!conversation) conversation = await Conversation.create({ type: 'direct', participants });
-  res.json({ conversation });
-});
+/** Perangkat yang belum punya kunci publik (tidak bisa membaca pesan baru). */
+router.get(
+  '/e2ee/coverage',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const conversationId = assertObjectId(req.query.conversationId, 'conversationId');
+    const keys = await recipientKeysForConversation({ conversationId, userId: req.user._id });
+    const conversation = await Conversation.findOne({ _id: conversationId, participants: req.user._id })
+      .select('participants')
+      .lean();
+    if (!conversation) throw notFound('Percakapan tidak ditemukan');
+    const missing = await devicesWithoutKeys(conversation.participants);
+    res.json({ ready: keys, missing });
+  })
+);
 
-router.get('/conversations', requireAuth, async (req, res) => {
-  const conversations = await Conversation.find({ participants: req.user._id }).sort({ lastMessageAt: -1 }).limit(100);
-  res.json({ conversations });
-});
-router.get('/conversations/:id/messages', requireAuth, async (req, res) => {
-  const conversation = await Conversation.findOne({ _id: req.params.id, participants: req.user._id });
-  if (!conversation) return res.status(404).json({ error: 'Conversation not found' });
-  const messages = await Message.find({ conversationId: conversation._id }).sort({ createdAt: -1 }).limit(50);
-  res.json({ messages: messages.reverse() });
-});
+/** Info publik untuk klien (tidak rahasia) — membantu debugging konfigurasi. */
+router.get('/meta', (_req, res) =>
+  res.json({
+    name: 'MiyoChat',
+    version: '2.0.0',
+    e2ee: { algorithms: ['x25519', 'p256'], cipher: 'aes-256-gcm', kdf: 'hkdf-sha256', envelopeVersion: 1 },
+    features: { push: features.firebase }
+  })
+);
 
-function publicUser(user) {
-  return { id: String(user._id), username: user.username, usernameSet: user.usernameSet,
-    displayName: user.displayName, email: user.email, photoUrl: user.photoUrl };
-}
+export { publicUser };
