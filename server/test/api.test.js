@@ -52,7 +52,13 @@ test('POST /api/auth/google membuat user + perangkat + refresh token', async (t)
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.ok(res.body.accessToken);
   assert.ok(res.body.refreshToken);
-  assert.equal(res.body.needsUsername, false);
+  // Diagnostik: sertakan nilai yang benar-benar diterima agar penyebab
+  // kegagalan terlihat tanpa perlu log penuh.
+  assert.equal(
+    res.body.needsUsername,
+    false,
+    `needsUsername=${res.body.needsUsername}; user=${JSON.stringify(res.body.user)}`,
+  );
   assert.equal(res.body.e2ee.deviceId.length, 24);
 });
 
