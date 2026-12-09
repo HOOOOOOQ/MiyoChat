@@ -205,31 +205,6 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
-      # Publish ringkasan tes lewat Contents API. Berguna bila log Actions dan
-      # artifact sama-sama tidak bisa diunduh (jaringan terbatas / diblokir).
-      # Langkah ini butuh contents:write. Karena permission workflow hanya
-      # contents:read, langkah bersifat opsional (continue-on-error) — kalau
-      # ditolak, build tetap jalan dan pesan peringatan muncul.
-      - name: Publikasikan ringkasan tes ke ci-logs/
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          if [ -s /tmp/server-test.log ] || [ -s /tmp/analyze.log ]; then
-            SOM="$( { tail -c 9000 /tmp/server-test.log; echo; echo "=== flutter analyze ==="; head -c 6000 /tmp/analyze.txt 2>/dev/null; tail -c 3000 /tmp/analyze.log 2>/dev/null; } | base64 -w0)"
-          else
-            SOM=""
-          fi
-          { printf '%s\n' "run: ${RUN_URL}" "log_base64:"; printf '%s\n' "$SOM"; } > /tmp/ci-log.md
-          B64="$(base64 -w0 /tmp/ci-log.md)"
-          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/run-${RUN_ID}.txt" \
-            -f message="ci log ${RUN_ID}" -f content="$B64" -f branch="main" \
-            || echo "::warning::pencatatan log opsional gagal (tidak menggagalkan build)"
-
       - name: Cek kontras 21 tema (WCAG AA)
         run: python3 tools/check-contrast.py
 
@@ -305,7 +280,13 @@ jobs:
 
       - name: flutter test
         working-directory: mobile
-        run: flutter test
+        run: |
+          set -uo pipefail
+          set +e
+          flutter test 2>&1 | tee /tmp/flutter-test.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          exit "$STATUS"
 
       # ---------------------------------------------------------------- Build
       - name: flutter build apk --release
@@ -416,3 +397,36 @@ jobs:
             echo "- APK diuji di perangkat? **Belum** — Google Sign-In, FCM, scan QR, dan E2EE"
             echo "  antar-perangkat perlu uji manual (lihat docs/SETUP-CHECKLIST.md)."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Dijalankan PALING AKHIR agar menangkap log tes DAN analyze.
+      # Berguna bila log Actions & artifact tidak bisa diunduh (jaringan terbatas).
+      - name: Publikasikan ringkasan diagnosa ke ci-logs/
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "run: ${RUN_URL}"
+            echo
+            echo "=== flutter analyze ==="
+            if [ -f /tmp/analyze.txt ]; then
+              head -c 8000 /tmp/analyze.txt
+            else
+              echo "(analyze.txt tidak ada)"
+            fi
+            echo
+            echo "=== flutter analyze (log) ==="
+            tail -c 3000 /tmp/analyze.log 2>/dev/null || echo "(analyze.log tidak ada)"
+            echo
+            echo "=== flutter test ==="
+            tail -c 4000 /tmp/flutter-test.log 2>/dev/null || echo "(flutter-test.log tidak ada)"
+          } > /tmp/diag.md
+          B64="$(base64 -w0 /tmp/diag.md)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/run-${RUN_ID}.txt" \
+            -f message="ci log ${RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan log opsional gagal (tidak menggagalkan build)"
+
