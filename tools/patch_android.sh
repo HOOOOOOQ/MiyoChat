@@ -37,6 +37,10 @@ MIN_SDK="${MIN_SDK:-23}"
 # compileSdk/targetSdk: kamera (mobile_scanner 6.x → androidx.camera) butuh 35.
 COMPILE_SDK="${COMPILE_SDK:-35}"
 TARGET_SDK="${TARGET_SDK:-35}"
+# NDK: plugin (mobile_scanner, flutter_secure_storage, dll.) minta 27.x;
+# memakai versi tertinggi aman karena NDK bersifat backward compatible.
+# Kosongkan (NDK_VERSION="") untuk memakai ndkVersion bawaan Flutter.
+NDK_VERSION="${NDK_VERSION-27.0.12077973}"
 MARKER="miyochat-patch"
 
 log "mematch: $ANDROID_DIR"
@@ -47,10 +51,10 @@ log "mematch: $ANDROID_DIR"
 patch_gradle() {
   local file="$1"
   [ -f "$file" ] || return 0
-  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" "$COMPILE_SDK" "$TARGET_SDK" <<'PY'
+  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" "$COMPILE_SDK" "$TARGET_SDK" "$NDK_VERSION" <<'PY'
 import sys, re, pathlib
 
-path, app_id, min_sdk, marker, app_dir, compile_sdk, target_sdk = sys.argv[1:8]
+path, app_id, min_sdk, marker, app_dir, compile_sdk, target_sdk, ndk_version = sys.argv[1:9]
 p = pathlib.Path(path)
 src = p.read_text()
 kts = path.endswith('.kts')
@@ -98,6 +102,16 @@ def rewrite_sdk_lines(lines):
 
 
 src = "\n".join(rewrite_sdk_lines(lines))
+
+# ndkVersion: samakan dengan permintaan plugin (bila NDK_VERSION diisi).
+if ndk_version:
+    src = re.sub(
+        r"(?m)^(\s*)ndkVersion\s*=?\s*[^\n]+",
+        lambda m: f'{m.group(1)}ndkVersion = "{ndk_version}"' if kts
+        else f'{m.group(1)}ndkVersion "{ndk_version}"',
+        src,
+        count=1,
+    )
 
 # applicationId: juga hanya pada baris yang diawali applicationId.
 src = re.sub(

@@ -479,6 +479,14 @@ BUKAN dengan menambah blok `android { }` kedua — dua blok akan saling menimpa
    (c) CI membersihkan resource ber-kualifier yang tidak punya versi dasar
    (density `-mdpi` dst. dikecualikan).
 
+7. **NDK tidak cocok** (`configured NDK 23.1`, plugin minta `27.0.12077973`).
+   NDK bersifat backward compatible → `patch_android.sh` menyetel **ndkVersion
+   27.0.12077973** (dapat dikosongkan lewat env `NDK_VERSION=""`).
+
+**HASIL AKHIR:** CI run `48263273340` **HIJAU** — `flutter analyze` lulus,
+`flutter test` 7/7, `flutter build apk --release` sukses, artifact
+**`MiyoChat-release.apk` (36.065.290 byte)** terunggah.
+
 **Diuji lokal:**
 - template `settings.gradle.kts` sungguhan → Kotlin `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`;
 - `gradle-wrapper.properties` → `gradle-8.3-all.zip → gradle-8.9-all.zip`;
