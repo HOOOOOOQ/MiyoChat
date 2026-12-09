@@ -1,0 +1,53 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48253609590
+
+=== flutter analyze ===
+[error] The final variable 'error' can only be set once (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/state/chat_controller.dart:367:9)
+[error] A value of type 'String' can't be returned from the method 'startChatWith' because it has a return type of 'Future<void>' (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/state/chat_controller.dart:235:12)
+[error] The method 'DialogThemeData' isn't defined for the type 'ThemeController' (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/state/theme_controller.dart:115:20)
+[error] Undefined name 'MiyoThemeCatalog' (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/screens/username_screen.dart:45:21)
+[error] This expression has a type of 'void' so its value can't be used (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/screens/home_screen.dart:81:23)
+[error] The named parameter 'mac' is required, but there's no corresponding argument (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/services/e2ee_service.dart:170:7)
+[error] The named parameter 'mac' is required, but there's no corresponding argument (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/services/e2ee_service.dart:223:9)
+[error] The named parameter 'mac' is required, but there's no corresponding argument (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/services/e2ee_service.dart:250:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:79:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:143:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:249:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:271:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:356:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:378:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:421:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:464:7)
+[error] The named parameter 'bubbleOutGradient' isn't defined (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:486:7)
+[error] All final variables must be initialized, but 'bubbleOutGradient' isn't (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:31:9)
+[error] Undefined name '_tileGradient' (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/widgets/miyo_logo.dart:141:25)
+[error] Undefined name '_tileStops' (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/widgets/miyo_logo.dart:142:24)
+[error] Invalid constant value (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/widgets/miyo_logo.dart:141:25)
+[error] Invalid constant value (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/widgets/miyo_logo.dart:142:24)
+=== flutter analyze (log) ===
+as a type of 'void' so its value can't be used • lib/screens/home_screen.dart:81:23 • use_of_void_result
+  error • Undefined name 'MiyoThemeCatalog' • lib/screens/username_screen.dart:45:21 • undefined_identifier
+  error • The named parameter 'mac' is required, but there's no corresponding argument • lib/services/e2ee_service.dart:170:7 • missing_required_argument
+  error • The named parameter 'mac' is required, but there's no corresponding argument • lib/services/e2ee_service.dart:223:9 • missing_required_argument
+  error • The named parameter 'mac' is required, but there's no corresponding argument • lib/services/e2ee_service.dart:250:7 • missing_required_argument
+  error • A value of type 'String' can't be returned from the method 'startChatWith' because it has a return type of 'Future<void>' • lib/state/chat_controller.dart:235:12 • return_of_invalid_type
+  error • The final variable 'error' can only be set once • lib/state/chat_controller.dart:367:9 • assignment_to_final_local
+  error • The method 'DialogThemeData' isn't defined for the type 'ThemeController' • lib/state/theme_controller.dart:115:20 • undefined_method
+  error • All final variables must be initialized, but 'bubbleOutGradient' isn't • lib/themes/theme_catalog.dart:31:9 • final_not_initialized_constructor
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:79:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:143:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:249:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:271:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:356:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:378:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:421:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:464:7 • undefined_named_parameter
+  error • The named parameter 'bubbleOutGradient' isn't defined • lib/themes/theme_catalog.dart:486:7 • undefined_named_parameter
+  error • Invalid constant value • lib/widgets/miyo_logo.dart:141:25 • invalid_constant
+  error • Undefined name '_tileGradient' • lib/widgets/miyo_logo.dart:141:25 • undefined_identifier
+  error • Invalid constant value • lib/widgets/miyo_logo.dart:142:24 • invalid_constant
+  error • Undefined name '_tileStops' • lib/widgets/miyo_logo.dart:142:24 • undefined_identifier
+
+22 issues found. (ran in 12.3s)
+
+=== flutter test ===
+(flutter-test.log tidak ada)
