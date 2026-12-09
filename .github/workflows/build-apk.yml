@@ -87,7 +87,7 @@ jobs:
     steps:
       # ---------------------------------------------------------------- Setup
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Tentukan konfigurasi build
         id: cfg
@@ -120,12 +120,12 @@ jobs:
           java-version: '17'
 
       - name: Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v3.2.2
         with:
           packages: 'platform-tools build-tools;34.0.0 platforms;android-34'
 
       - name: Node 20 (tes server)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -198,7 +198,7 @@ jobs:
       # penyebab kegagalan bila log mentah Actions tidak bisa diakses.
       - name: Unggah log tes server
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: server-test-log
           path: /tmp/server-test.log
@@ -420,7 +420,7 @@ jobs:
           ls -lh dist
 
       - name: Unggah artifact MiyoChat-release.apk
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: MiyoChat-release.apk
           path: dist/
