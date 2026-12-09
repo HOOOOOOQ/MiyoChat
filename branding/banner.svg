@@ -1,59 +1,78 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500" role="img" aria-label="MiyoChat feature graphic">
   <title>MiyoChat — banner 1024x500</title>
+  <!-- Komposisi: latar gradien penuh (aman untuk semua crop Play Store),
+       panel gelap solid untuk teks (kontras terjamin), dan MARK yang digambar
+       dari geometri logo-icon.svg (transform scale 0.30) supaya identik. -->
   <defs>
     <linearGradient id="bn-bg" x1="0" y1="0" x2="1024" y2="500" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FFB3D1"/>
       <stop offset="0.42" stop-color="#9F6BFF"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="bn-mark" x1="120" y1="196" x2="252" y2="272" gradientUnits="userSpaceOnUse">
+    <linearGradient id="bn-panel" x1="300" y1="96" x2="986" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#241242"/>
+      <stop offset="1" stop-color="#1A0F33"/>
+    </linearGradient>
+    <linearGradient id="bn-tile" x1="96" y1="150" x2="306" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9EC4"/>
+      <stop offset="0.48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="bn-mark" x1="392" y1="430" x2="632" y2="590" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#EC4899"/>
       <stop offset="0.55" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="bn-text" x1="300" y1="170" x2="820" y2="290" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3B1F5E"/>
-      <stop offset="1" stop-color="#1E2A78"/>
+    <linearGradient id="bn-accent" x1="340" y1="250" x2="700" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9EC4"/>
+      <stop offset="0.5" stop-color="#B794FF"/>
+      <stop offset="1" stop-color="#60A5FA"/>
     </linearGradient>
-    <radialGradient id="bn-glow" cx="0" cy="0" r="1" gradientTransform="translate(210 120) rotate(40) scale(760)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/>
-      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    <radialGradient id="bn-glow" cx="0" cy="0" r="1" gradientTransform="translate(120 40) rotate(40) scale(560)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.40"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.05"/>
       <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
     </radialGradient>
-    <filter id="bn-shadow" x="-25%" y="-25%" width="150%" height="160%">
-      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#241242" flood-opacity="0.28"/>
+    <filter id="bn-shadow" x="-30%" y="-25%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#12082A" flood-opacity="0.38"/>
     </filter>
   </defs>
 
   <rect width="1024" height="500" fill="url(#bn-bg)"/>
   <rect width="1024" height="500" fill="url(#bn-glow)"/>
 
-  <!-- dekorasi gelembung -->
-  <g opacity="0.20" fill="#FFFFFF">
-    <circle cx="920" cy="86" r="58"/>
-    <circle cx="976" cy="196" r="26"/>
-    <circle cx="860" cy="452" r="76"/>
-    <circle cx="96" cy="440" r="42"/>
-  </g>
-  <g opacity="0.28" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round">
-    <path d="M 800 120 h 44"/>
-    <path d="M 822 98 v 44"/>
-    <path d="M 168 88 h 28"/>
-    <path d="M 182 74 v 28"/>
+  <!-- Dekorasi ringan di area luar panel -->
+  <g opacity="0.16" fill="#FFFFFF">
+    <circle cx="962" cy="60" r="44"/>
+    <circle cx="1006" cy="452" r="70"/>
+    <circle cx="52" cy="60" r="30"/>
   </g>
 
+  <!-- Panel teks: kontras putih/lavender di atas #241242 = 16.9 / 11.3 :1 -->
+  <rect x="318" y="104" width="668" height="292" rx="30" fill="url(#bn-panel)"/>
+
+  <!-- Wordmark -->
+  <text x="362" y="200" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="-1.5" fill="#FFFFFF">MiyoChat</text>
+  <rect x="364" y="234" width="112" height="6" rx="3" fill="url(#bn-accent)"/>
+  <text x="364" y="282" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="25" font-weight="500" letter-spacing="2.4" fill="#D9CCFF">CHAT, SIMPLY.</text>
+
+  <!-- Pills fitur -->
+  <g>
+    <rect x="364" y="306" width="110" height="36" rx="18" fill="#8B5CF6" opacity="0.30"/>
+    <rect x="364" y="306" width="110" height="36" rx="18" fill="none" stroke="#B794FF" stroke-width="1.5"/>
+    <text x="419" y="324" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="700" fill="#EDE4FF">E2EE</text>
+
+    <rect x="486" y="306" width="178" height="36" rx="18" fill="#3B82F6" opacity="0.28"/>
+    <rect x="486" y="306" width="178" height="36" rx="18" fill="none" stroke="#7FC4FF" stroke-width="1.5"/>
+    <text x="575" y="324" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="16" font-weight="700" fill="#DDEBFF">FLUTTER + WEB</text>
+  </g>
+
+  <!-- App tile: mark diskalakan dari geometri logo-icon.svg (0.30) -->
   <g filter="url(#bn-shadow)">
-    <rect x="96" y="150" width="210" height="210" rx="58" fill="#FFFFFF"/>
-    <path d="M 140 330 C 118 306 108 276 108 252 C 108 206 152 174 201 174 C 250 174 294 206 294 252 C 294 298 250 330 201 330 C 192 330 183 329 175 327 L 150 338 C 143 341 137 335 139 328 Z" fill="#F4F0FF" />
-    <path d="M 163 306 V 254 L 201 288 L 239 254 V 306" fill="none" stroke="url(#bn-mark)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="92" y="145" width="220" height="220" rx="54" fill="url(#bn-tile)"/>
   </g>
-
-  <text x="344" y="250" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-1.5" fill="url(#bn-text)">MiyoChat</text>
-  <text x="348" y="312" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="4" fill="#2F2160" opacity="0.86">CHAT, SIMPLY. END-TO-END.</text>
-  <g opacity="0.92">
-    <rect x="348" y="352" width="132" height="36" rx="18" fill="#FFFFFF" opacity="0.9"/>
-    <text x="414" y="376" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED">E2EE</text>
-    <rect x="492" y="352" width="176" height="36" rx="18" fill="#FFFFFF" opacity="0.9"/>
-    <text x="580" y="376" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED">FLUTTER + WEB</text>
+  <g transform="translate(97 166) scale(0.225)">
+    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF" fill-opacity="0.97"/>
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#bn-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

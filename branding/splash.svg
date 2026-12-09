@@ -1,10 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400" role="img" aria-label="MiyoChat splash screen">
   <title>MiyoChat — splash</title>
   <defs>
+    <!-- Bagian tengah-bawah dibuat gradien GELAP: teks putih di atas ungu
+         terang hanya mencapai 3.4-3.7:1 (gagal WCAG AA). Uji piksel nyata
+         lihat tools/check-brand-contrast.py + tools/scan-splash.cjs. -->
     <linearGradient id="sp-bg" x1="0" y1="0" x2="1080" y2="2400" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FFB3D1"/>
-      <stop offset="0.45" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#2F6BE0"/>
+      <stop offset="0.26" stop-color="#A78BFA"/>
+      <stop offset="0.44" stop-color="#6D3FC9"/>
+      <stop offset="0.56" stop-color="#3A1F6E"/>
+      <stop offset="0.68" stop-color="#241242"/>
+      <stop offset="1" stop-color="#2A1B57"/>
     </linearGradient>
     <linearGradient id="sp-tile" x1="340" y1="880" x2="740" y2="1280" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FFFFFF"/>
@@ -32,9 +38,12 @@
   <g filter="url(#sp-shadow)">
     <rect x="340" y="880" width="400" height="400" rx="110" fill="url(#sp-tile)"/>
   </g>
-  <path d="M 440 1184 C 410 1156 396 1114 396 1080 C 396 1014 460 966 540 966 C 620 966 684 1014 684 1080 C 684 1146 620 1184 540 1184 C 527 1184 514 1183 502 1180 L 466 1196 C 456 1200 447 1192 450 1182 Z" fill="#FFFFFF" stroke="#E9DEFF" stroke-width="4"/>
-  <path d="M 476 1150 V 1076 L 540 1128 L 604 1076 V 1150" fill="none" stroke="url(#sp-mark)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Mark diskalakan dari geometri logo-icon.svg (0.42), dipusatkan di tile -->
+  <g transform="translate(325 841) scale(0.42)">
+    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#sp-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 
-  <text x="540" y="1420" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
-  <text x="540" y="1480" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="5" fill="#F3E9FF" opacity="0.9">CHAT, SIMPLY.</text>
+  <text x="540" y="1408" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="86" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
+  <text x="540" y="1468" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="5" fill="#D9CCFF">CHAT, SIMPLY.</text>
 </svg>

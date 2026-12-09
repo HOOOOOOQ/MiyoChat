@@ -20,5 +20,7 @@
   <g filter="url(#mk-shadow)">
     <path d="M 512 330 C 658 330 760 412 760 528 C 760 644 658 726 512 726 C 480 726 450 723 423 717 L 340 758 C 326 765 313 754 316 739 L 331 681 C 289 646 264 590 264 528 C 264 412 366 330 512 330 Z" fill="#FFFFFF"/>
   </g>
-  <path d="M 424 590 V 468 L 512 558 L 600 468 V 590" fill="none" stroke="url(#mk-mark)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(140.8 140.8) scale(0.725)">
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#mk-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

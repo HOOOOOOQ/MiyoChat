@@ -176,3 +176,75 @@ Dokumentasi pengguna: Bahasa Indonesia.
 Kompensasi: dibuat `tools/check-dart.py` untuk menangkap kelas kesalahan yang paling sering lolos
 tanpa SDK, dan sudah dijalankan di CI sebelum `flutter analyze`. Alat ini menemukan satu bug nyata
 (`firstOrNull` tanpa `package:collection` di `qr_scan_screen.dart`) yang sudah diperbaiki.
+
+## D17 — Satu mark induk untuk semua aset brand
+
+**Masalah:** setiap SVG punya geometri huruf "M" sendiri (`M 388 594…`, `M 424 590…`,
+`M 476 1150…`), sehingga ikon terlihat berbeda antar-aset. Huruf "M" yang berdiri sendiri
+juga menyisakan celah putih di lembah huruf karena gelembung aslinya berlubang.
+
+**Keputusan:** `branding/logo-icon.svg` ditetapkan sebagai **mark induk**. Semua aset lain
+memakai ulang jalur yang sama persis lewat `transform`:
+
+| Aset | Transform |
+|---|---|
+| `banner.svg` | `scale(0.225)` @ (97, 166) |
+| `og-banner.svg` | `scale(0.38)` @ (427.6, 113.6) |
+| `logo-horizontal.svg` | `scale(0.338)` @ (51, 51) |
+| `logo-foreground.svg` | `scale(0.56)` @ (225.3, 225.3) |
+| `logo-monochrome.svg` | jalur langsung (plot tunggal, tanpa gradien) |
+| `logo-maskable.svg` | `scale(0.725)` @ (140.8, 140.8) |
+| `splash.svg` | `scale(0.42)` @ (325, 841) |
+| `logo-icon-fullbleed.svg` | `scale(0.86)` @ (71.7, 71.7) |
+
+Mark: gelembung `M 512 246 C 704 246 …` + huruf `M 392 590 V 430 L 512 520 L 632 430 V 590`
+(stroke 62, `round` cap/join). Puncak tengah **520** (bukan 512) membuat huruf terlihat
+seimbang di dalam gelembung yang tidak simetris vertikal.
+
+## D18 — Logo Flutter digambar dengan geometri SVG, bukan huruf "M"
+
+**Masalah:** `MiyoLogo` di Flutter memakai widget `Text('M')` di dalam kotak putih membulat.
+Hasilnya **berbeda** dari ikon launcher: tidak ada ekor gelembung, proporsi huruf lain,
+dan tidak ikut berubah saat aset brand diperbarui.
+
+**Keputusan:** `_MiyoMarkPainter` (`CustomPainter`) menggambar `Path` dengan koordinat
+**apa adanya** dari `logo-icon.svg` (viewBox 0..1024), lalu `canvas.scale(size/1024)`.
+Canvas dibuat selebar tile sehingga gelembung mengisi ~63% tile — sama seperti SVG.
+Radius sudut tile disamakan (`0.23 × size`, dari `rx="236"` / 1024).
+
+**Konsekuensi:** logo di aplikasi dan ikon launcher kini identik, tanpa perlu memuat PNG.
+Wordmark `showWordmark` diubah dari teks bergradien menjadi **teks solid + aksen bar**
+mengikuti `logo-horizontal.svg`, dan warnanya ikut `colorScheme.onSurface` agar tetap
+terbaca di 21 tema (teks gradien bisa jatuh di bawah kontras minimum).
+
+## D19 — Favicon memakai versi full-bleed, bukan rounded-rect
+
+**Masalah:** `logo-icon.svg` memakai `rx="236"`, jadi render 16×16 menyisakan **3.3% piksel
+transparan** di pojok (terukur: `[0,0,0,0]`). Di tab browser sudut itu terlihat kotor, dan
+bayangan `feDropShadow` (yang terbukti **didukung** sharp) hilang di ukuran sekecil itu.
+
+**Keputusan:** dibuat `branding/logo-icon-fullbleed.svg` — mark yang sama, `rect` penuh tanpa
+sudut membulat, mark diperbesar ke `scale(0.86)`. Dipakai untuk `favicon-16/48` dan
+`apple-touch-icon.png` (180×180, iOS membulatkan sendiri). Sisa aset tetap memakai versi
+dengan sudut membulat. Diverifikasi: **0 piksel transparan** pada favicon 16×16.
+
+## D20 — Kontras teks brand diukur dari piksel, bukan dari stop gradien
+
+**Masalah:** banner lama memakai teks `#3B1F5E`/`#2F2160` di atas gradien pink→ungu→biru.
+Rasio terhadap stop gradien terlihat aman (8.18:1 di atas pink), tetapi **jatuh ke 3.90:1
+dan 3.70:1** di area ungu/biru — gagal WCAG AA (4.5:1). Splash juga gagal: teks putih di
+atas `#8B5CF6` hanya **3.43:1** (diukur langsung dari piksel render).
+
+**Keputusan:**
+1. Banner & OG memakai **panel gelap solid** `#241242`→`#1A0F33`, sehingga latar teks
+   deterministik: putih 16.93:1, `#D9CCFF` 11.31:1.
+2. Splash tidak memakai panel (agar tetap terlihat seperti splash), melainkan gradien
+   latar digelapkan di area teks (`#6D3FC9` → `#3A1F6E` → `#241242`). Hasil ukur piksel:
+   wordmark **7.36:1**, tagline **6.87:1**.
+3. Dibuat `tools/check-brand-contrast.py` — daftar pasangan warna brand beserta ambangnya
+   (3.0 untuk teks besar/elemen UI, 4.5 untuk teks biasa). Nilai splash diambil dari
+   `tools/scan-splash.cjs` yang memindai seluruh kotak teks pada render 1080×2400.
+
+**Penting saat mengukur:** render SVG dengan `density: 72` agar 1 satuan viewBox = 1 piksel.
+Dengan `density: 96` hasilnya 1440×3200 dan koordinat sampel meleset 1.33× (sempat
+menghasilkan bacaan latar `#ffffff` yang menyesatkan).

@@ -139,9 +139,12 @@ if [ -d "$WEB" ]; then
   render "$BRAND/logo-icon.svg"        512  512 "$WEB/public/icon-512.png"
   render "$BRAND/logo-icon.svg"        192  192 "$WEB/public/icon-192.png"
   render "$BRAND/logo-maskable.svg"    512  512 "$WEB/public/icon-maskable-512.png"
+  # Favicon memakai versi full-bleed: rounded-rect menyisakan piksel
+  # transparan di pojok, dan itu terlihat kotor di tab browser.
   render "$BRAND/logo-monochrome.svg"   32   32 "$WEB/public/favicon-32.png"
-  render "$BRAND/logo-icon.svg"         48   48 "$WEB/public/favicon-48.png"
-  render "$BRAND/logo-icon.svg"         16   16 "$WEB/public/favicon-16.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 48 48 "$WEB/public/favicon-48.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 16 16 "$WEB/public/favicon-16.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 180 180 "$WEB/public/apple-touch-icon.png"
   render "$BRAND/og-banner.svg"       1200  630 "$WEB/public/og-banner.png"
   render "$BRAND/logo-horizontal.svg" 1600  440 "$WEB/public/logo-horizontal.png"
   render "$BRAND/logo-icon.svg"       1024 1024 "$WEB/public/logo.png"

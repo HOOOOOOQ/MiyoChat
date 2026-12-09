@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat logo">
   <title>MiyoChat</title>
+  <!-- MARK INDUK. Geometri di file ini dipakai ulang (lewat transform scale)
+       oleh banner.svg, og-banner.svg, logo-horizontal.svg, dan splash.svg
+       supaya ikon di semua aset benar-benar identik. -->
   <defs>
     <linearGradient id="miyo-bg" x1="96" y1="64" x2="928" y2="960" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FF9EC4"/>
       <stop offset="0.48" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="miyo-mark" x1="388" y1="430" x2="636" y2="594" gradientUnits="userSpaceOnUse">
+    <linearGradient id="miyo-mark" x1="392" y1="436" x2="632" y2="590" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#EC4899"/>
       <stop offset="0.55" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
@@ -37,8 +40,9 @@
     <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
   </g>
 
-  <!-- Huruf M stilistik -->
-  <path d="M 388 594 V 430 L 512 556 L 636 430 V 594" fill="none" stroke="url(#miyo-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Huruf M: puncak tengah di 45% tinggi agar bentuknya seimbang
+       (sebelumnya terlalu rendah sehingga terbaca seperti dua balok). -->
+  <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#miyo-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Highlight halus -->
   <path d="M 288 430 C 320 336 412 286 512 286" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="18" stroke-linecap="round"/>

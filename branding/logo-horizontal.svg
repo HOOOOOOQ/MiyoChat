@@ -1,33 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="440" viewBox="0 0 1600 440" role="img" aria-label="MiyoChat">
   <title>MiyoChat — logo horizontal</title>
+  <!-- Versi teks satu warna (bukan gradien) agar tajam di ukuran kecil dan
+       kontrasnya pasti. Mark diskalakan dari geometri logo-icon.svg. -->
   <defs>
-    <linearGradient id="hz-bg" x1="40" y1="40" x2="360" y2="400" gradientUnits="userSpaceOnUse">
+    <linearGradient id="hz-bg" x1="40" y1="40" x2="400" y2="400" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FF9EC4"/>
       <stop offset="0.48" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="hz-mark" x1="112" y1="176" x2="226" y2="262" gradientUnits="userSpaceOnUse">
+    <linearGradient id="hz-mark" x1="392" y1="430" x2="632" y2="590" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#EC4899"/>
       <stop offset="0.55" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="hz-text" x1="420" y1="150" x2="1120" y2="300" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#EC4899"/>
-      <stop offset="0.5" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
-    </linearGradient>
     <filter id="hz-shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#241242" flood-opacity="0.26"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#241242" flood-opacity="0.24"/>
     </filter>
   </defs>
 
-  <rect width="1600" height="440" fill="none"/>
   <g filter="url(#hz-shadow)">
     <rect x="40" y="40" width="360" height="360" rx="92" fill="url(#hz-bg)"/>
   </g>
-  <path d="M 132 300 C 108 276 96 240 96 212 C 96 160 150 124 220 124 C 290 124 344 160 344 212 C 344 264 290 300 220 300 C 208 300 196 299 186 297 L 152 312 C 144 316 137 309 139 301 Z" fill="#FFFFFF"/>
-  <path d="M 168 268 V 208 L 220 254 L 272 208 V 268" fill="none" stroke="url(#hz-mark)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(51 51) scale(0.338)">
+    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#hz-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 
-  <text x="444" y="232" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="120" font-weight="700" letter-spacing="-2" fill="url(#hz-text)">MiyoChat</text>
-  <text x="448" y="300" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="34" font-weight="500" letter-spacing="6" fill="#7C6BA8">CHAT, SIMPLY.</text>
+  <!-- Wordmark: #1E1440 di atas putih = 15.6:1 -->
+  <text x="452" y="252" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="128" font-weight="700" letter-spacing="-2.5" fill="#1E1440">MiyoChat</text>
+  <text x="457" y="316" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="33" font-weight="500" letter-spacing="7" fill="#6B5B8F">CHAT, SIMPLY.</text>
 </svg>

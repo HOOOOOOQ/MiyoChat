@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="MiyoChat Open Graph banner">
   <title>MiyoChat — OG banner 1200x630</title>
+  <!-- Mark digambar dari geometri logo-icon.svg (transform scale) agar identik. -->
   <defs>
     <linearGradient id="og-bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#1A1033"/>
@@ -11,18 +12,23 @@
       <stop offset="0.5" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="og-tile" x1="446" y1="150" x2="684" y2="400" gradientUnits="userSpaceOnUse">
+    <linearGradient id="og-tile" x1="446" y1="150" x2="754" y2="458" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#FF9EC4"/>
       <stop offset="0.48" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
-    <linearGradient id="og-mark" x1="530" y1="240" x2="620" y2="320" gradientUnits="userSpaceOnUse">
+    <linearGradient id="og-mark" x1="392" y1="430" x2="632" y2="590" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#EC4899"/>
       <stop offset="0.55" stop-color="#8B5CF6"/>
       <stop offset="1" stop-color="#3B82F6"/>
     </linearGradient>
+    <linearGradient id="og-accent" x1="452" y1="520" x2="748" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9EC4"/>
+      <stop offset="0.5" stop-color="#B794FF"/>
+      <stop offset="1" stop-color="#60A5FA"/>
+    </linearGradient>
     <radialGradient id="og-glow" cx="0" cy="0" r="1" gradientTransform="translate(600 300) rotate(90) scale(420)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.42"/>
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.40"/>
       <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
     </radialGradient>
     <filter id="og-shadow" x="-30%" y="-30%" width="160%" height="170%">
@@ -33,7 +39,7 @@
   <rect width="1200" height="630" fill="url(#og-bg)"/>
   <rect width="1200" height="630" fill="url(#og-glow)"/>
 
-  <!-- orb & garis dekoratif -->
+  <!-- Orb & garis dekoratif -->
   <circle cx="1020" cy="120" r="180" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.55"/>
   <circle cx="1020" cy="120" r="120" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.35"/>
   <circle cx="150" cy="560" r="140" fill="none" stroke="url(#og-orbit)" stroke-width="2" opacity="0.35"/>
@@ -46,12 +52,16 @@
     <circle cx="420" cy="540" r="2.5"/>
   </g>
 
+  <!-- App tile + mark (skala 0.38 dari geometri induk) -->
   <g filter="url(#og-shadow)">
-    <rect x="446" y="150" width="308" height="308" rx="82" fill="url(#og-tile)"/>
+    <rect x="446" y="140" width="308" height="308" rx="82" fill="url(#og-tile)"/>
   </g>
-  <path d="M 522 396 C 500 374 490 344 490 320 C 490 274 534 242 583 242 C 632 242 676 274 676 320 C 676 366 632 396 583 396 C 574 396 565 395 557 393 L 532 404 C 525 407 519 401 521 394 Z" fill="#FFFFFF"/>
-  <path d="M 545 372 V 320 L 583 354 L 621 320 V 372" fill="none" stroke="url(#og-mark)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(427.6 113.6) scale(0.38)">
+    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF" fill-opacity="0.97"/>
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#og-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 
-  <text x="600" y="546" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
-  <text x="600" y="590" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="3" fill="#CDBDFF">CHAT, SIMPLY. END-TO-END ENCRYPTED.</text>
+  <text x="600" y="536" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-1" fill="#FFFFFF">MiyoChat</text>
+  <rect x="452" y="556" width="296" height="5" rx="2.5" fill="url(#og-accent)"/>
+  <text x="600" y="598" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="23" font-weight="500" letter-spacing="3" fill="#CDBDFF">CHAT, SIMPLY. END-TO-END ENCRYPTED.</text>
 </svg>

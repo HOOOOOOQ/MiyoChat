@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat icon (full bleed)">
+  <title>MiyoChat — icon full bleed</title>
+  <!-- Sama seperti logo-icon.svg tetapi TANPA sudut membulat, sehingga tidak
+       ada piksel transparan di pojok. Dipakai untuk favicon & apple-touch-icon
+       (iOS membulatkan sendiri, dan PNG transparan terlihat kotor di tab). -->
+  <defs>
+    <linearGradient id="fb-bg" x1="96" y1="64" x2="928" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9EC4"/>
+      <stop offset="0.48" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <linearGradient id="fb-mark" x1="392" y1="436" x2="632" y2="590" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EC4899"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+    <radialGradient id="fb-glow" cx="0" cy="0" r="1" gradientTransform="translate(300 210) rotate(48) scale(820)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#fb-bg)"/>
+  <rect width="1024" height="1024" fill="url(#fb-glow)"/>
+
+  <!-- Mark diperbesar agar tetap terbaca pada 16x16 -->
+  <g transform="translate(71.7 71.7) scale(0.86)">
+    <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
+    <path d="M 392 590 V 430 L 512 520 L 632 430 V 590" fill="none" stroke="url(#fb-mark)" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

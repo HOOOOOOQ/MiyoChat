@@ -16,7 +16,7 @@ class MiyoLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(size * 0.23),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -31,63 +31,56 @@ class MiyoLogo extends StatelessWidget {
         ],
       ),
       child: Center(
+        // Mark digambar dengan geometri yang SAMA seperti branding/logo-icon.svg
+        // (viewBox 1024, gelembung + huruf M) agar logo di dalam aplikasi tidak
+        // berbeda dari ikon launcher.
+        // Kanvas selebar tile: koordinat di painter sama dengan SVG, jadi
+        // gelembung otomatis mengisi ~63% tile seperti pada logo-icon.svg.
         child: SizedBox(
-          width: size * 0.62,
-          height: size * 0.62,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              // Gelembung chat putih
-              ClipRRect(
-                borderRadius: BorderRadius.circular(size * 0.3),
-                child: Container(color: Colors.white),
-              ),
-              // Huruf M dengan gradien aksen
-              ShaderMask(
-                shaderCallback: (bounds) => const LinearGradient(
-                  colors: [
-                    Color(0xFFEC4899),
-                    Color(0xFF8B5CF6),
-                    Color(0xFF3B82F6),
-                  ],
-                ).createShader(bounds),
-                child: Text(
-                  'M',
-                  style: TextStyle(
-                    fontSize: size * 0.36,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    height: 1.05,
-                    letterSpacing: -1,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          width: size,
+          height: size,
+          child: CustomPaint(painter: _MiyoMarkPainter()),
         ),
       ),
     );
 
     if (!showWordmark) return logo;
 
+    // Wordmark solid + aksen bar, sama seperti branding/logo-horizontal.svg.
+    // Warna mengikuti tema supaya tetap terbaca di mode terang maupun gelap
+    // (teks gradien dulu bisa jatuh di bawah kontras minimum).
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         logo,
         SizedBox(width: size * 0.22),
-        ShaderMask(
-          shaderCallback: (bounds) => const LinearGradient(
-            colors: [Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF3B82F6)],
-          ).createShader(bounds),
-          child: Text(
-            'MiyoChat',
-            style: TextStyle(
-              fontSize: size * 0.5,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -1,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'MiyoChat',
+              style: TextStyle(
+                fontSize: size * 0.46,
+                fontWeight: FontWeight.w800,
+                color: onSurface,
+                letterSpacing: -1,
+                height: 1.1,
+              ),
             ),
-          ),
+            SizedBox(height: size * 0.09),
+            Container(
+              width: size * 0.62,
+              height: size * 0.075,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(size * 0.05),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFF9EC4), Color(0xFFB794FF), Color(0xFF60A5FA)],
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -173,4 +166,58 @@ class PeerAvatar extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Mark MiyoChat: gelembung chat putih + huruf M bergradien.
+///
+/// Koordinat diambil apa adanya dari `branding/logo-icon.svg` (viewBox 0..1024)
+/// lalu diskalakan ke ukuran kanvas, sehingga bentuknya identik dengan ikon SVG
+/// dan tidak perlu aset PNG terpisah.
+class _MiyoMarkPainter extends CustomPainter {
+  // Jalur gelembung chat (sama dengan SVG).
+  static final Path _bubble = Path()
+    ..moveTo(512, 246)
+    ..cubicTo(704, 246, 836, 356, 836, 512)
+    ..cubicTo(836, 668, 704, 778, 512, 778)
+    ..cubicTo(470, 778, 430, 774, 394, 766)
+    ..lineTo(280, 822)
+    ..cubicTo(262, 831, 244, 815, 248, 796)
+    ..lineTo(268, 720)
+    ..cubicTo(214, 674, 188, 598, 188, 512)
+    ..cubicTo(188, 356, 320, 246, 512, 246)
+    ..close();
+
+  // Huruf M: puncak tengah di 520 agar seimbang di dalam gelembung.
+  static final Path _letter = Path()
+    ..moveTo(392, 590)
+    ..lineTo(392, 430)
+    ..lineTo(512, 520)
+    ..lineTo(632, 430)
+    ..lineTo(632, 590);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 1024;
+    canvas.save();
+    canvas.scale(scale);
+
+    canvas.drawPath(_bubble, Paint()..color = Colors.white);
+
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 62
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF3B82F6)],
+      ).createShader(const Rect.fromLTWH(392, 430, 240, 160));
+    canvas.drawPath(_letter, stroke);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
