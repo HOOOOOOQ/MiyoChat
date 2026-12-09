@@ -150,8 +150,28 @@ jobs:
       - name: Tes server (unit + integrasi bila Mongo tersedia)
         working-directory: server
         run: |
-          set -euo pipefail
-          NODE_ENV=test node --test --test-reporter=spec "test/**/*.test.js"
+          set -uo pipefail
+          # Output lengkap disimpan, lalu diringkas ke job summary. Tujuannya:
+          # kalau tes gagal, penyebabnya tetap terbaca walau log mentah tidak
+          # bisa diunduh (mis. dari jaringan terbatas).
+          set +e
+          NODE_ENV=test node --test --test-reporter=spec "test/**/*.test.js" 2>&1 | tee /tmp/server-test.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+
+          {
+            echo ""
+            echo "---"
+            echo "### Tes server"
+            echo ""
+            echo '```'
+            grep -E "^(not ok|ok|# (tests|pass|fail|skipped))|Error|ERR_|at " /tmp/server-test.log | tail -60 || true
+            echo '```'
+            echo ""
+            echo "Exit code: \`$STATUS\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit "$STATUS"
 
       - name: Cek kontras 21 tema (WCAG AA)
         run: python3 tools/check-contrast.py
