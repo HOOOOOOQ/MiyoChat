@@ -57,7 +57,7 @@ Messenger ringan yang serius soal privasi:
 branding/            SVG sumber: logo, adaptive icon, banner, OG, splash
 design/themes.json   Sumber tunggal 21 tema (web + Flutter digenerate dari sini)
 tools/               build_assets.sh, patch_android.sh, gen-keystore.sh,
-                     gen-themes.mjs, check-contrast.py, make-ico.mjs
+                     gen-themes.mjs, check-contrast.py, check-dart.py, make-ico.mjs
 server/              Express + ws + Mongoose, tes node:test
 web/                 Next.js 15 App Router
 mobile/              Flutter (android/ dibuat oleh CI)
@@ -107,6 +107,7 @@ Untuk build APK + SHA-1 Google Sign-In, ikuti **[docs/SETUP-CHECKLIST.md](docs/S
 | `tools/build_assets.sh` | ✅ menghasilkan semua PNG (renderer sharp; fallback rsvg/ImageMagick) |
 | `tools/patch_android.sh` | ✅ diuji pada project Gradle Groovy & Kotlin DSL, idempoten 2 arah |
 | `python3 tools/check-contrast.py` | ✅ 21/21 tema lolos WCAG AA (terburuk 4.88:1) |
+| `python3 tools/check-dart.py` | ✅ 22 berkas Dart: import, dependensi, Provider, kurung — bersih |
 | `mobile` — `flutter analyze` / `flutter test` | ⚠️ **belum dijalankan** (Flutter SDK tidak tersedia di sandbox) |
 | Google Sign-In, FCM, scan QR, E2EE antar perangkat | ⚠️ **perlu uji di perangkat** |
 

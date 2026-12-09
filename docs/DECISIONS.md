@@ -156,8 +156,23 @@ Dokumentasi pengguna: Bahasa Indonesia.
 | `bash -n tools/*.sh` | sintaks valid |
 | `node tools/gen-themes.mjs` | 21 tema → CSS + Dart |
 | `python3 tools/check-contrast.py` | **21/21 tema ≥ 4.5:1** (terburuk 4.88) |
+| `python3 tools/check-dart.py` | **22 berkas Dart bersih** (import, dependensi, Provider, kurung) |
 | `flutter analyze` / `flutter test` | **TIDAK dijalankan** — Flutter SDK tidak ada di sandbox |
 | Smoke test HTTP `createApp()` (health, meta, validasi 400, 401, 503 DB-down) | lulus |
 | Google Sign-In / FCM / scan QR / E2EE antar perangkat | **Perlu uji di perangkat** |
 
 ---
+
+---
+
+## D16 — Verifikasi yang tidak bisa dijalankan di sandbox ini
+
+| Percobaan | Hasil |
+|---|---|
+| `flutter analyze` / `flutter test` | **Gagal dijalankan.** Dart/Flutter SDK hanya tersedia dari `storage.googleapis.com` (diblokir jaringan sandbox); `pub.dev` juga diblokir. Clone `github.com/flutter/flutter` berhasil, tetapi `flutter` butuh mengunduh Dart SDK dari host terblokir itu. Satu-satunya SDK Dart yang ter-commit di GitHub adalah build **Windows** (`dart.exe`), tidak bisa dipakai di Linux. |
+| Menjalankan workflow GitHub Actions | **Gagal.** `gh workflow run` → HTTP 404, `actions/workflows` → `total_count: 0`, `actions/permissions` → 403. Token sesi tidak punya izin Actions — tidak bisa memicu build APK dari sini. |
+| Mengubah repo jadi privat | **Gagal.** `PATCH /repos` → 403 `Resource not accessible by integration`. Repo saat ini **publik**; workflow `setup-keystore.yml` sudah mencetak peringatan besar bila repo publik, tetapi tetap **wajib** dijadikan privat sebelum menjalankan Setup Keystore. |
+
+Kompensasi: dibuat `tools/check-dart.py` untuk menangkap kelas kesalahan yang paling sering lolos
+tanpa SDK, dan sudah dijalankan di CI sebelum `flutter analyze`. Alat ini menemukan satu bug nyata
+(`firstOrNull` tanpa `package:collection` di `qr_scan_screen.dart`) yang sudah diperbaiki.

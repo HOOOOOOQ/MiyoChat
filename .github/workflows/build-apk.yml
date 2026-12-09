@@ -150,6 +150,9 @@ jobs:
           dart run flutter_native_splash:create || echo "::warning::flutter_native_splash gagal, memakai splash manual"
 
       # ----------------------------------------------------------- Quality gate
+      - name: Pemeriksaan statis Dart (tanpa SDK)
+        run: python3 tools/check-dart.py
+
       - name: flutter analyze
         working-directory: mobile
         run: flutter analyze --no-fatal-infos

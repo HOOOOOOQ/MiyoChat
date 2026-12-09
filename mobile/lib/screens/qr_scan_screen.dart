@@ -29,7 +29,10 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   void _onDetect(BarcodeCapture capture) {
     if (_handled) return;
-    final value = capture.barcodes.firstOrNull?.rawValue;
+    // `firstOrNull` berasal dari package:collection (butuh import tambahan),
+    // jadi pakai pengecekan panjang list agar tidak menambah dependensi.
+    if (capture.barcodes.isEmpty) return;
+    final value = capture.barcodes.first.rawValue;
     if (value == null) return;
     if (!value.startsWith('miyochat://link')) {
       setState(() => _warning = 'QR bukan milik MiyoChat. Coba QR dari halaman web MiyoChat.');

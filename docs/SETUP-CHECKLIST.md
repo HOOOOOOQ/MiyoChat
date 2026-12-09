@@ -30,6 +30,12 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 > **Jangan** unggah `server/.env`, `.jks`, `google-services.json`, atau isi `keystore-miyochat/`.
 
+> ⚠️ **Repo ini saat ini PUBLIK.** Sebelum menjalankan langkah 2, ubah dulu:
+> **Settings → General → Danger Zone → Change repository visibility → Make private**.
+> Artifact `keystore-SIMPAN-LALU-HAPUS` berisi keystore + password; bila repo publik,
+> **siapa pun** bisa mengunduhnya dan menandatangani APK atas nama aplikasi Anda.
+> Workflow akan memberi peringatan, tetapi tidak bisa memaksa repo menjadi privat.
+
 ---
 
 ## 2. Jalankan workflow "Setup Keystore" → salin SHA-1 & SHA-256
