@@ -1,0 +1,55 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48255560161
+
+=== flutter analyze ===
+
+=== flutter analyze (log) ===
+Analyzing mobile...                                             
+No issues found! (ran in 14.2s)
+
+=== flutter test ===
+
+✅ Katalog tema berisi tepat 21 tema dengan id unik
+✅ Katalog tema setiap tema punya palet nyata dan kontras teks memadai
+✅ Katalog tema byId jatuh ke tema default untuk id tak dikenal
+✅ Status pesan urutan pending → terkirim → sampai → dibaca
+✅ Widget dasar MiyoLogo tampil tanpa overflow
+✅ Widget dasar MiyoLogo dengan wordmark menampilkan teks MiyoChat
+✅ Widget dasar StatusTicks menampilkan ikon sesuai status
+
+🎉 7 tests passed.
+
+=== ikon & splash ===
+  ════════════════════════════════════════════
+     FLUTTER LAUNCHER ICONS (v0.14.4)                               
+  ════════════════════════════════════════════
+  
+• Creating default icons Android
+• Creating adaptive icons Android
+• Creating adaptive monochrome icons Android
+• Overwriting the default Android launcher icon with a new icon
+
+✕ Could not generate launcher icons
+PathNotFoundException: Cannot open file, path = 'android/app/src/main/AndroidManifest.xml' (OS Error: No such file or directory, errno = 2)
+id/app/src/main/res/values/styles.xml
+[Android] No android/app/src/main/res/values/styles.xml found in your Android project
+[Android] Creating android/app/src/main/res/values/styles.xml and adding it to your Android project
+[Android]  - android/app/src/main/res/values-night/styles.xml
+[Android] No android/app/src/main/res/values-night/styles.xml found in your Android project
+[Android] Creating android/app/src/main/res/values-night/styles.xml and adding it to your Android project
+Unhandled exception:
+PathNotFoundException: Cannot open file, path = 'android/app/src/main/AndroidManifest.xml' (OS Error: No such file or directory, errno = 2)
+#0      _File.throwIfError (dart:io/file_impl.dart:675:7)
+#1      _File.openSync (dart:io/file_impl.dart:490:5)
+#2      _File.readAsBytesSync (dart:io/file_impl.dart:574:18)
+#3      _File.readAsStringSync (dart:io/file_impl.dart:624:18)
+#4      _applyOrientation (package:flutter_native_splash/android.dart:540:59)
+#5      _createAndroidSplash (package:flutter_native_splash/android.dart:211:3)
+#6      _createSplashByConfig (package:flutter_native_splash/cli_commands.dart:160:7)
+#7      createSplash (package:flutter_native_splash/cli_commands.dart:43:3)
+#8      main (file:///home/runner/.pub-cache/hosted/pub.dev/flutter_native_splash-2.4.4/bin/create.dart:94:5)
+#9      _delayEntrypointInvocation.<anonymous closure> (dart:isolate-patch/isolate_patch.dart:295:33)
+#10     _RawReceivePort._handleMessage (dart:isolate-patch/isolate_patch.dart:184:12)
+
+=== flutter build apk ===
+Error: No pubspec.yaml file found.
+This command should be run from the root of your Flutter project.
