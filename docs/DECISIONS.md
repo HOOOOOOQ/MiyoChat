@@ -360,6 +360,23 @@ lalu mengisi `MONGO_TEST_URI=mongodb://127.0.0.1:27017/miyochat_test`.
 Keuntungan: tidak ada unduhan pihak ketiga, versi MongoDB eksplisit, dan tes berjalan
 seperti di produksi. `mongodb-memory-server` tetap dipertahankan sebagai fallback lokal.
 
+## D25b — Dua tes dengan ekspektasi salah (bukan bug aplikasi)
+
+Setelah MongoDB berjalan di CI (D25), tinggal dua tes yang gagal. Keduanya **tes yang salah**,
+bukan kode server — penting dibedakan dari D24 yang memang bug nyata.
+
+| Tes | Ekspektasi lama | Kenyataan | Keputusan |
+|---|---|---|---|
+| `POST /auth/google` | `needsUsername === false` | `true` | **Ekspektasi yang salah.** Klien tidak mengirim username, jadi `true` memang benar — aplikasi punya `username_screen.dart` yang muncul saat status `needsUsername`. `false` justru akan membuat alur `/auth/username` tidak pernah berjalan. |
+| `username: duplikat` | `409` saat 'mia' dipakai lagi | `200` | **Skenario yang salah.** Permintaan dikirim oleh **alice sendiri**, dan endpoint mengembalikan 200 karena username sama dengan miliknya sendiri (bukan duplikat). Uji duplikat harus dari user lain. |
+
+**Perbaikan:** ekspektasi dibetulkan + skenario duplikat memakai user lain (`bobby` mencoba
+mengambil `mia`), ditambah satu asersi alur normal (`200` saat pertama kali memilih username)
+supaya kedua cabang teruji.
+
+**Catatan:** diagnostik sementara yang mencetak `needsUsername` + objek user dipertahankan
+sebagai pesan kegagalan — kalau tes ini pecah lagi, penyebabnya langsung terlihat.
+
 ## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 
 **Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah
