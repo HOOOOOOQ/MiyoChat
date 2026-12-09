@@ -467,6 +467,12 @@ Dua sebab berlapis:
 BUKAN dengan menambah blok `android { }` kedua — dua blok akan saling menimpa
 `defaultConfig`/`buildTypes` dan menghapus setelan Flutter (ndkVersion, Java 17).
 
+6. **Lint Android: `drawable-night/splash_bg.png` tanpa versi dasar.**
+   `flutter_native_splash` tetap membuat varian `-night` walau konfigurasi `dark:`
+   tidak diisi, tetapi tidak membuat versi defaultnya →
+   *"no declaration in the base drawable folder ... can lead to crashes"*.
+   **Keputusan:** isi `dark:` eksplisit (nilai sama, splash memang selalu gelap).
+
 **Diuji lokal:**
 - template `settings.gradle.kts` sungguhan → Kotlin `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`;
 - `gradle-wrapper.properties` → `gradle-8.3-all.zip → gradle-8.9-all.zip`;
