@@ -159,7 +159,9 @@ jobs:
           # kalau tes gagal, penyebabnya tetap terbaca walau log mentah tidak
           # bisa diunduh (mis. dari jaringan terbatas).
           set +e
-          NODE_ENV=test node --test --test-reporter=spec "test/**/*.test.js" 2>&1 | tee /tmp/server-test.log
+          # Pola TANPA tanda kutip: shell meng-expand test/*.test.js.
+          # Node 20 tidak meng-expand "**" sendiri (Node >=22 saja).
+          NODE_ENV=test node --test test/*.test.js 2>&1 | tee /tmp/server-test.log
           STATUS=${PIPESTATUS[0]}
           set -e
 

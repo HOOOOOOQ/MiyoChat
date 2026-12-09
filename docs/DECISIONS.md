@@ -295,7 +295,34 @@ teks besar, 4.5 untuk teks biasa.
 dipendekkan (hanya di sisi kiri), pita diredupkan, dan panel gelap lembut ditambahkan di
 belakang teks. Hasil akhir: banner 5.29–8.68:1, OG 6.87–8.09:1, splash 8.15–9.56:1.
 
-## D23 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
+## D23 — Node 20 tidak meng-expand `**` pada `node --test`
+
+**Gejala:** langkah "Tes server" di CI gagal **dalam 0 detik** setiap kali dijalankan.
+Dari log: `Could not find '…/server/test/**/*.test.js'`.
+
+**Penyebab:** `server/package.json` memakai
+`node --test "test/**/*.test.js"`. Node **>= 22** meng-expand sendiri pola glob itu,
+tetapi **Node 20** (versi di CI) memperlakukan argumen sebagai path literal.
+Karena tidak ada berkas bernama persis `**/*.test.js`, Node langsung keluar dengan kode 1.
+Di sandbox pengembangan (Node 22) perintah yang sama lulus, jadi bug ini **tidak pernah
+muncul saat uji lokal** — hanya terlihat di CI.
+
+**Perbaikan:** pola diketik tanpa tanda kutip sehingga **shell** yang meng-expand:
+
+```json
+"test": "NODE_ENV=test node --test test/*.test.js"
+```
+
+Dasar: `test/` hanya berisi `*.test.js` satu level, jadi `test/*.test.js` sudah lengkap
+(terverifikasi: 22 tes, 13 lulus, 9 skip).
+
+**Pelajaran:** kegagalan 0 detik adalah tanda kuat "perintah tidak pernah start" —
+bukan tes yang gagal. Untuk ke depan, log tes diringkas ke job summary dan
+dipublikasikan ke `ci-logs/` lewat Contents API, karena log mentah Actions
+(`results-receiver.actions.githubusercontent.com`) dan artifact
+(`blob.core.windows.net`) tidak dapat diunduh dari jaringan terbatas.
+
+## D24 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 
 **Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah
 menjalankan gerbang kualitas, dan APK baru hanya muncul **setelah** merge.
