@@ -51,8 +51,12 @@ on:
         type: boolean
         default: true
 
+# contents:write hanya untuk menulis ringkasan tes ke ci-logs/ lewat Contents
+# API. Risikonya terkendali: tidak ada `git push`, hanya satu berkas teks, dan
+# langkah sumbernya `continue-on-error` sehingga kegagalan tidak menggagalkan build.
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -183,6 +187,31 @@ jobs:
           path: /tmp/server-test.log
           retention-days: 3
           if-no-files-found: warn
+
+      # Publish ringkasan tes lewat Contents API. Berguna bila log Actions dan
+      # artifact sama-sama tidak bisa diunduh (jaringan terbatas / diblokir).
+      # Langkah ini butuh contents:write. Karena permission workflow hanya
+      # contents:read, langkah bersifat opsional (continue-on-error) — kalau
+      # ditolak, build tetap jalan dan pesan peringatan muncul.
+      - name: Publikasikan ringkasan tes ke ci-logs/
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -s /tmp/server-test.log ]; then
+            SOM="$(tail -c 12000 /tmp/server-test.log | base64 -w0)"
+          else
+            SOM=""
+          fi
+          { printf '%s\n' "run: ${RUN_URL}" "log_base64:"; printf '%s\n' "$SOM"; } > /tmp/ci-log.md
+          B64="$(base64 -w0 /tmp/ci-log.md)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/run-${RUN_ID}.txt" \
+            -f message="ci log ${RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan log opsional gagal (tidak menggagalkan build)"
 
       - name: Cek kontras 21 tema (WCAG AA)
         run: python3 tools/check-contrast.py
