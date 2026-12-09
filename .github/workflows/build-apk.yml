@@ -219,8 +219,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          if [ -s /tmp/server-test.log ]; then
-            SOM="$(tail -c 12000 /tmp/server-test.log | base64 -w0)"
+          if [ -s /tmp/server-test.log ] || [ -s /tmp/analyze.log ]; then
+            SOM="$( { tail -c 9000 /tmp/server-test.log; echo; echo "=== flutter analyze ==="; tail -c 9000 /tmp/analyze.log 2>/dev/null; } | base64 -w0)"
           else
             SOM=""
           fi
@@ -277,7 +277,22 @@ jobs:
 
       - name: flutter analyze
         working-directory: mobile
-        run: flutter analyze --no-fatal-infos
+        run: |
+          set -uo pipefail
+          set +e
+          flutter analyze --no-fatal-infos 2>&1 | tee /tmp/analyze.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          {
+            echo ""
+            echo "---"
+            echo "### flutter analyze"
+            echo ""
+            echo '```'
+            tail -80 /tmp/analyze.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$STATUS"
 
       - name: flutter test
         working-directory: mobile
