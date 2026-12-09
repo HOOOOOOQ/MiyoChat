@@ -1,0 +1,19 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48255072750
+
+=== flutter analyze ===
+
+=== flutter analyze (log) ===
+Analyzing mobile...                                             
+No issues found! (ran in 13.7s)
+
+=== flutter test ===
+
+✅ Katalog tema berisi tepat 21 tema dengan id unik
+✅ Katalog tema setiap tema punya palet nyata dan kontras teks memadai
+✅ Katalog tema byId jatuh ke tema default untuk id tak dikenal
+✅ Status pesan urutan pending → terkirim → sampai → dibaca
+✅ Widget dasar MiyoLogo tampil tanpa overflow
+✅ Widget dasar MiyoLogo dengan wordmark menampilkan teks MiyoChat
+✅ Widget dasar StatusTicks menampilkan ikon sesuai status
+
+🎉 7 tests passed.
