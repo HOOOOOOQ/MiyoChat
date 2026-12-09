@@ -1,0 +1,43 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48254601839
+
+=== flutter analyze ===
+
+=== flutter analyze (log) ===
+Analyzing mobile...                                             
+No issues found! (ran in 12.1s)
+
+=== flutter test ===
+
+✅ Katalog tema berisi tepat 21 tema dengan id unik
+✅ Katalog tema setiap tema punya palet nyata dan kontras teks memadai
+✅ Katalog tema byId jatuh ke tema default untuk id tak dikenal
+✅ Status pesan urutan pending → terkirim → sampai → dibaca
+::group::❌ Widget dasar MiyoLogo tampil tanpa overflow (failed)
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _TextWidgetFinder:<Found 0 widgets with text "M": []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure>.<anonymous closure> (file:///home/runner/work/MiyoChat/MiyoChat/mobile/test/widget_test.dart:78:7)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:189:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1032:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///home/runner/work/MiyoChat/MiyoChat/mobile/test/widget_test.dart line 78
+The test description was:
+  MiyoLogo tampil tanpa overflow
+════════════════════════════════════════════════════════════════════════════════════════════════════
+Test failed. See exception logs above.
+The test description was: MiyoLogo tampil tanpa overflow
+
+::endgroup::
+✅ Widget dasar StatusTicks menampilkan ikon sesuai status
+
+::error::5 tests passed, 1 failed.
