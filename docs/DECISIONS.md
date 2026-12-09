@@ -519,3 +519,42 @@ push ke `main` dan `workflow_dispatch`.
 
 `workflow_dispatch` juga mendapat input `google_web_client_id` dan `build_apk` (boolean),
 sehingga APK bisa dibangun ulang dengan Client ID berbeda tanpa mengubah Variables.
+
+## D31 — Bukti CI: pipeline hijau penuh (dan apa yang MASIH belum diuji)
+
+Run **`48266769449`** (branch `arena/66b00ab6-miyochat`) selesai **sukses** untuk
+seluruh 23 langkah:
+
+| Langkah | Hasil |
+|---|---|
+| Tes server (unit + integrasi, service container `mongo:7`) | ✅ **24/24**, 0 skip |
+| Cek kontras 21 tema (WCAG AA) | ✅ |
+| Build aset brand (SVG → PNG) | ✅ |
+| Siapkan project Android + patch | ✅ |
+| Ikon launcher & splash | ✅ (tanpa peringatan) |
+| `flutter analyze` | ✅ |
+| `flutter test` | ✅ **7/7** |
+| `flutter build apk --release` | ✅ artifact **MiyoChat-release.apk 37.767.690 byte** |
+| SHA-1/SHA-256 sertifikat APK | ✅ tercatat di `APK-FINGERPRINTS.txt` |
+
+**Jujur soal yang BELUM terverifikasi:**
+
+1. **APK saat ini ditandatangani debug**, bukan keystore rilis. Annotation CI:
+   *"APK hanya untuk UJI (debug signing)"*. Sebabnya: secrets `KEYSTORE_BASE64`
+   dkk. belum diisi (memang harus dibuat pengguna lewat `setup-keystore.yml`).
+2. **`GOOGLE_WEB_CLIENT_ID` kosong** → Google Sign-In **tidak berfungsi** di APK ini
+   (annotation CI memberi peringatan eksplisit).
+3. **Google Sign-In, FCM push, scan QR kamera, dan E2EE antar perangkat** belum
+   dijalankan di perangkat sungguhan. Runner CI hanya membuktikan *build*,
+   bukan *perilaku runtime*.
+4. `setup-keystore.yml` belum pernah dijalankan (butuh rahasia pengguna).
+
+**Kesimpulan yang boleh diklaim:** kode server teruji (termasuk DB nyata), web
+ter-build, aplikasi Flutter lolos analisis + tes + benar-benar menghasilkan APK.
+**Tidak boleh diklaim:** "E2EE sudah terbukti jalan", "login Google sudah dicoba".
+
+## D32 — `dark:` bukan parameter flutter_native_splash
+
+Lihat D30 poin 7. Dicatat terpisah karena ini contoh **perbaikan yang salah**
+(menambah `dark:` alih-alih membuang resource yatim) dan dibuktikan salah oleh
+peringatan generator di CI, bukan oleh asumsi.

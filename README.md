@@ -103,14 +103,17 @@ Untuk build APK + SHA-1 Google Sign-In, ikuti **[docs/SETUP-CHECKLIST.md](docs/S
 
 | Bagian | Status |
 |---|---|
-| `server` — `npm test` | ✅ 13 tes lulus (validasi, HMAC media, kripto token); 9 tes integrasi **di-skip** (sandbox tanpa MongoDB, dijalankan otomatis di CI bila tersedia) |
+| `server` — `npm test` | ✅ **24/24 lulus di CI** (unit + integrasi MongoDB asli, 0 skip). Lokal: 15 lulus + 9 skip karena sandbox tanpa MongoDB |
 | `web` — `tsc --noEmit`, `next build` | ✅ lulus |
 | `tools/build_assets.sh` | ✅ menghasilkan semua PNG (renderer sharp; fallback rsvg/ImageMagick) |
-| `tools/patch_android.sh` | ✅ diuji pada project Gradle Groovy & Kotlin DSL, idempoten 2 arah |
-| `python3 tools/check-contrast.py` | ✅ 21/21 tema lolos WCAG AA (terburuk 4.88:1) |
-| `python3 tools/check-dart.py` | ✅ 22 berkas Dart: import, dependensi, Provider, kurung — bersih |
-| `mobile` — `flutter analyze` / `flutter test` | ⚠️ **belum dijalankan** (Flutter SDK tidak tersedia di sandbox) |
-| Google Sign-In, FCM, scan QR, E2EE antar perangkat | ⚠️ **perlu uji di perangkat** |
+| `tools/patch_android.sh` | ✅ diuji pada project Gradle Groovy & Kotlin DSL, idempoten |
+| `python3 tools/check-contrast.py` | ✅ 21/21 tema lolos WCAG AA |
+| `python3 tools/check-dart.py` | ✅ 22 berkas Dart bersih (termasuk deteksi kelas tanpa import) |
+| `mobile` — `flutter analyze` | ✅ **lulus di CI** (24 error diperbaiki — lihat D27) |
+| `mobile` — `flutter test` | ✅ **7/7 lulus di CI** |
+| `mobile` — `flutter build apk --release` | ✅ **APK terbangun di CI** (37,7 MB) |
+| Tanda tangan APK | ⚠️ APK dari CI saat ini **debug signing** — isi secrets keystore untuk APK rilis (lihat `docs/APK.md`) |
+| Google Sign-In, FCM, scan QR, E2EE antar perangkat | ⚠️ **perlu uji di perangkat** — perilakunya belum bisa diuji di runner CI |
 
 Lihat [docs/DECISIONS.md § Verifikasi](docs/DECISIONS.md#verifikasi-yang-sudah-dijalankan) untuk detail.
 
