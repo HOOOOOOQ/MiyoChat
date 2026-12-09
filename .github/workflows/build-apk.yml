@@ -173,6 +173,17 @@ jobs:
 
           exit "$STATUS"
 
+      # Selalu unggah log tes sebagai artifact. Ini satu-satunya cara membaca
+      # penyebab kegagalan bila log mentah Actions tidak bisa diakses.
+      - name: Unggah log tes server
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-test-log
+          path: /tmp/server-test.log
+          retention-days: 3
+          if-no-files-found: warn
+
       - name: Cek kontras 21 tema (WCAG AA)
         run: python3 tools/check-contrast.py
 
