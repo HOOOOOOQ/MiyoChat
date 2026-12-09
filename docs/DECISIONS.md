@@ -435,6 +435,28 @@ Log mentah GitHub Actions (`results-receiver...`) dan artifact (`blob.core.windo
 via Contents API, berisi output `flutter analyze --write`, `flutter test`, dan tes server.
 `continue-on-error: true` supaya publikasi tidak pernah menggagalkan build.
 
+## D30 — APK gagal dibangun: `android/` tidak ada + versi Kotlin terlalu tua
+
+Setelah `flutter analyze` & `flutter test` hijau, `flutter build apk --release` masih gagal.
+Dua sebab berlapis:
+
+1. **`mobile/android/` tidak pernah dibuat.** Langkah "Siapkan project Android" digating
+   `github.event_name != 'pull_request'`, jadi di PR selalu *skipped*. Akibatnya ikon &
+   splash gagal (`AndroidManifest.xml` tidak ada) dan build mati dengan
+   *"No pubspec.yaml file found"*. **Keputusan:** gating dihapus — membangun APK di PR
+   justru bukti nyata bahwa proyek bisa di-build.
+2. **Kotlin 1.8.0 vs `mobile_scanner` 6.x (Kotlin 2.1).** Error:
+   *"Class 'kotlin.Unit' was compiled with an incompatible version of Kotlin"*.
+   `patch_android.sh` kini menambal `settings.gradle(.kts)` (plugins DSL) **dan**
+   `ext.kotlin_version`, default **Kotlin 2.1.0 / AGP 8.7.3**.
+   Bisa ditimpa lewat env `KOTLIN_VERSION` / `AGP_VERSION` bila Flutter stable berubah.
+
+3. Saat menambahkan log build, perintah `flutter build apk` sempat dijalankan dari root
+   repo (bukan `mobile/`) → "No pubspec.yaml". Sudah ditambahkan `cd mobile`.
+
+**Diuji lokal:** fungsi penambal versi dijalankan pada template `settings.gradle.kts`
+sungguhan — `1.8.22 → 2.1.0`, AGP `8.7.0 → 8.7.3`.
+
 ## D26 — Workflow Build APK juga berjalan di Pull Request (tanpa signing)
 
 **Masalah:** `build-apk.yml` hanya terpicu pada `push` ke `main`. Akibatnya PR tidak pernah

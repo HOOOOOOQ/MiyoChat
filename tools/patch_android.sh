@@ -270,6 +270,73 @@ p.write_text("\n".join(unique + [""] + rest).lstrip("\n") + "\n")
 PY
 }
 
+# -----------------------------------------------------------------------------
+# Versi Kotlin & Gradle plugin.
+# `mobile_scanner` 6.x dikompilasi dengan Kotlin 2.1, sehingga compiler 1.8
+# bawaan template `flutter create` gagal dengan:
+#   "Class 'kotlin.Unit' was compiled with an incompatible version of Kotlin.
+#    The actual metadata version is 2.1.0, but the compiler version 1.8.0 ..."
+# Template modern memakai plugins DSL di settings.gradle(.kts) → di situlah
+# versi plugin ditentukan. Bisa ditimpa lewat env KOTLIN_VERSION / AGP_VERSION.
+# -----------------------------------------------------------------------------
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.1.0}"   # mobile_scanner 6.x butuh ≥2.1
+AGP_VERSION="${AGP_VERSION:-8.7.3}"   # cocok dengan Gradle wrapper Flutter stable
+
+patch_kotlin_version() {
+  python3 - "$ANDROID_DIR" "$KOTLIN_VERSION" "$AGP_VERSION" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+android_dir = pathlib.Path(sys.argv[1])
+kotlin_version, agp_version = sys.argv[2], sys.argv[3]
+
+KOTLIN_IDS = ("org.jetbrains.kotlin.android", "org.jetbrains.kotlin.kapt")
+
+# 1) settings.gradle(.kts): plugins { id("...") version "x" }
+for name in ("settings.gradle.kts", "settings.gradle"):
+    path = android_dir / name
+    if not path.exists():
+        continue
+    src = path.read_text()
+    for plugin_id in KOTLIN_IDS:
+        pattern = (
+            r'(id\s*\(?\s*["\']' + re.escape(plugin_id)
+            + r'["\']\s*\)?\s*version\s*["\'])[^"\']+(["\'])'
+        )
+        src = re.sub(pattern, r'\g<1>' + kotlin_version + r'\g<2>', src)
+    agp_pattern = (
+        r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?'
+        r'\s*version\s*["\'])[^"\']+(["\'])'
+    )
+    src = re.sub(agp_pattern, r'\g<1>' + agp_version + r'\g<2>', src)
+    path.write_text(src)
+
+# 2) build.gradle(.kts) di root android/: ext.kotlin_version
+for name in ("build.gradle.kts", "build.gradle"):
+    path = android_dir / name
+    if not path.exists():
+        continue
+    src = path.read_text()
+    new_src, count = re.subn(
+        r"(ext\.kotlin_version\s*=\s*['\"])[^'\"]+(['\"])",
+        r'\g<1>' + kotlin_version + r'\g<2>',
+        src,
+    )
+    if count == 0 and "buildscript {" in new_src:
+        idx = new_src.find("buildscript {")
+        end = new_src.find("\n}", idx)
+        if end != -1:
+            insert = '\n\next.kotlin_version = "%s"' % kotlin_version
+            new_src = new_src[: end + 2] + insert + new_src[end + 2 :]
+    path.write_text(new_src)
+
+print("Kotlin %s, AGP %s" % (kotlin_version, agp_version))
+PYEOF
+}
+
+patch_kotlin_version
+
 if [ -f "$APP_DIR/build.gradle.kts" ]; then
   patch_gradle "$APP_DIR/build.gradle.kts"
   normalize_kts_imports "$APP_DIR/build.gradle.kts"
