@@ -1,0 +1,103 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48750272571
+
+=== flutter analyze ===
+[info] Use the null-aware operator '?.' rather than an explicit 'null' comparison (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/state/chat_controller.dart:254:42)
+[info] Don't use 'BuildContext's across async gaps (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/screens/settings_screen.dart:425:31)
+[info] Don't use 'BuildContext's across async gaps (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/screens/chat_screen.dart:111:13)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:80:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:144:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:250:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:272:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:357:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:379:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:422:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:465:26)
+[info] Unnecessary 'const' keyword (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/themes/theme_catalog.dart:487:26)
+[info] Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check (/home/runner/work/MiyoChat/MiyoChat/mobile/lib/main.dart:146:15)
+=== flutter analyze (log) ===
+Analyzing mobile...                                             
+
+   info • Don't use 'BuildContext's across async gaps, guarded by an unrelated 'mounted' check • lib/main.dart:146:15 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/chat_screen.dart:111:13 • use_build_context_synchronously
+   info • Don't use 'BuildContext's across async gaps • lib/screens/settings_screen.dart:425:31 • use_build_context_synchronously
+   info • Use the null-aware operator '?.' rather than an explicit 'null' comparison • lib/state/chat_controller.dart:254:42 • prefer_null_aware_operators
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:80:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:144:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:250:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:272:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:357:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:379:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:422:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:465:26 • unnecessary_const
+   info • Unnecessary 'const' keyword • lib/themes/theme_catalog.dart:487:26 • unnecessary_const
+
+13 issues found. (ran in 13.5s)
+
+=== flutter test ===
+
+✅ Katalog tema berisi tepat 21 tema dengan id unik
+✅ Katalog tema setiap tema punya palet nyata dan kontras teks memadai
+✅ Katalog tema byId jatuh ke tema default untuk id tak dikenal
+✅ Status pesan urutan pending → terkirim → sampai → dibaca
+::group::✅ Push tanpa Firebase (lingkungan tes) initialize tidak melempar dan menandai push nonaktif
+[push] dinonaktifkan: PlatformException(channel-error, Unable to establish connection on channel: "dev.flutter.pigeon.firebase_core_platform_interface.FirebaseCoreHostApi.initializeCore"., null, null)
+::endgroup::
+::group::✅ Push tanpa Firebase (lingkungan tes) registerForUser / unregister aman saat push nonaktif
+[push] token lokal tidak terbaca: MissingPluginException(No implementation found for method read on channel plugins.it_nomads.com/flutter_secure_storage)
+::endgroup::
+✅ Push tanpa Firebase (lingkungan tes) takePendingConversation kosong -> null, dan sekali pakai
+✅ Push tanpa Firebase (lingkungan tes) requestPermission mengembalikan false tanpa Firebase
+✅ Push tanpa Firebase (lingkungan tes) channel id konsisten dengan patch_android.sh
+✅ Widget dasar MiyoLogo tampil tanpa overflow
+✅ Widget dasar MiyoLogo dengan wordmark menampilkan teks MiyoChat
+✅ Widget dasar StatusTicks menampilkan ikon sesuai status
+
+🎉 12 tests passed.
+
+=== ikon & splash ===
+  ════════════════════════════════════════════
+     FLUTTER LAUNCHER ICONS (v0.14.4)                               
+  ════════════════════════════════════════════
+  
+• Creating default icons Android
+• Creating adaptive icons Android
+• Creating adaptive monochrome icons Android
+• Overwriting the default Android launcher icon with a new icon
+• Creating mipmap xml file Android
+No platform provided
+
+✓ Successfully generated launcher icons
+[Android] Creating default android12splash images
+[Android] Creating dark mode android12splash images
+[Android] Updating launch background(s) with splash image path...
+[Android]  - android/app/src/main/res/drawable/launch_background.xml
+[Android]  - android/app/src/main/res/drawable-v21/launch_background.xml
+[Android] Updating styles...
+[Android]  - android/app/src/main/res/values-v31/styles.xml
+[Android] No android/app/src/main/res/values-v31/styles.xml found in your Android project
+[Android] Creating android/app/src/main/res/values-v31/styles.xml and adding it to your Android project
+[Android]  - android/app/src/main/res/values-night-v31/styles.xml
+[Android] No android/app/src/main/res/values-night-v31/styles.xml found in your Android project
+[Android] Creating android/app/src/main/res/values-night-v31/styles.xml and adding it to your Android project
+[Android]  - android/app/src/main/res/values/styles.xml
+[Android]  - android/app/src/main/res/values-night/styles.xml
+
+✅ Native splash complete.
+Now go finish building something awesome! 💪 You rock! 🤘🤩
+Like the package? Please give it a 👍 here: https://pub.dev/packages/flutter_native_splash
+
+
+=== flutter build apk ===
+
+Running Gradle task 'assembleRelease'...                        
+Checking the license for package Android SDK Platform 31 in /usr/local/lib/android/sdk/licenses
+License for package Android SDK Platform 31 accepted.
+Preparing "Install Android SDK Platform 31 (revision 1)".
+"Install Android SDK Platform 31 (revision 1)" ready.
+Installing Android SDK Platform 31 in /usr/local/lib/android/sdk/platforms/android-31
+"Install Android SDK Platform 31 (revision 1)" complete.
+"Install Android SDK Platform 31 (revision 1)" finished.
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 5144 bytes (99.7% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Caught exception: Already watching path: /home/runner/work/MiyoChat/MiyoChat/mobile/android
+Running Gradle task 'assembleRelease'...                          445.5s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (75.8MB)
