@@ -356,22 +356,32 @@ async function writeRemoteFile(panelUrl, apiKey, serverIdentifier, remotePath, c
 
 /** Unggah seluruh isi folder satu berkas per request (fallback tanpa shell). */
 async function uploadTree(panelUrl, apiKey, serverIdentifier, stageDir, base = '') {
+  // Directory tujuan: '/' untuk root server, '/sub/dir' untuk subfolder.
+  const directory = base ? `/${base}` : '/';
   const entries = fs.readdirSync(stageDir, { withFileTypes: true });
   for (const entry of entries) {
     const rel = base ? `${base}/${entry.name}` : entry.name;
     const abs = path.join(stageDir, entry.name);
     if (entry.isDirectory()) {
-      await ensureFolder(panelUrl, apiKey, serverIdentifier, `/${base}`, entry.name);
+      await ensureFolder(panelUrl, apiKey, serverIdentifier, directory, entry.name);
       await uploadTree(panelUrl, apiKey, serverIdentifier, abs, rel);
     } else {
       const buffer = fs.readFileSync(abs);
-      await uploadFile(panelUrl, apiKey, serverIdentifier, `/${base}`, buffer, entry.name);
+      // Verifikasi: kegagalan satu berkas tidak boleh lewat diam-diam.
+      try {
+        await uploadFile(panelUrl, apiKey, serverIdentifier, directory, buffer, entry.name);
+      } catch (error) {
+        throw new Error(`Gagal mengunggah ${rel}: ${error.message}`);
+      }
     }
   }
 }
 
 /** Buat folder (abaikan bila sudah ada). */
 async function ensureFolder(panelUrl, apiKey, serverIdentifier, root, name) {
+  // Root kosong berarti direktori server itu sendiri; create-folder dengan
+  // root '' akan ditolak panel. Jangan membuat apa pun untuk kasus itu.
+  if (!root || root === '.' || root === '') return;
   try {
     await api(panelUrl, apiKey, `/servers/${serverIdentifier}/files/create-folder`, {
       method: 'POST',
