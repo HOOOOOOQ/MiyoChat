@@ -1,0 +1,22 @@
+[1;36m[android][0m mematch: /home/runner/work/MiyoChat/MiyoChat/mobile/android
+Kotlin 2.1.0, AGP 8.7.3
+[android] Gradle wrapper → 8.9
+patched /home/runner/work/MiyoChat/MiyoChat/mobile/android/app/build.gradle (sdk: {'compileSdk': 1, 'minSdk': 1, 'targetSdk': 1})
+patched /home/runner/work/MiyoChat/MiyoChat/mobile/android/app/src/main/AndroidManifest.xml
+[1;36m[android][0m warna notifikasi ditambahkan
+[1;36m[android][0m ikon notifikasi disalin (fallback)
+[1;36m[android][0m keystore ter-decode: 2668 byte
+[1;36m[android][0m keystore SHA-256: 73:21:E9:BD:32:34:42:61:3B:E5:CD:B8:1E:94:76:8E:4E:20:24:47:63:89:68:68:0C:5E:C2:E2:2B:FE:53:0C
+[1;36m[android][0m entri PrivateKeyEntry: 1 (diharapkan >=1, alias miyochat)
+[1;31m[android][err][0m KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD.
+       Keystore PKCS12 hanya punya satu password, jadi penandatanganan akan
+       gagal dengan 'Given final block not properly padded'.
+       Perbaikan: isi secret KEY_PASSWORD dengan nilai yang SAMA PERSIS
+       seperti KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
+       Lihat docs/SECRETS.md bagian 6.
+
+       Bukti (sidik jari, bukan passwordnya):
+         KEYSTORE_PASSWORD : 32 karakter, sha256 5e03b7548ca7…
+         KEY_PASSWORD      : 32 karakter, sha256 1b54a98b1ab7…
+       Bila panjangnya sama tetapi sidik jari berbeda, kemungkinan besar ada
+       spasi/newline di ujung salah satu nilai.
