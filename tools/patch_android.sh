@@ -217,8 +217,12 @@ if kts:
 else:
     # Groovy tidak boleh memakai `signingConfigs.release` tanpa key.properties:
     # SigningConfig tanpa storeFile membuat assembleRelease gagal.
+    # Template Flutter menulis bentuk BER-TANDA-SAMA DENGAN (`signingConfig =
+    # signingConfigs.debug`), sementara contoh lama memakai spasi saja. Regex
+    # yang hanya menangani spasi membuat blok signing tidak pernah terpasang —
+    # APK tetap debug walau keystore tersedia. `=?` menangani keduanya.
     src = re.sub(
-        r"(?m)^(\s*)signingConfig\s+(signingConfigs\.debug|signingConfigs\.getByName\(.debug.\))\s*$",
+        r"(?m)^(\s*)signingConfig\s*=?\s*(signingConfigs\.debug|signingConfigs\.getByName\(.debug.\))\s*$",
         # `signingConfigs.release` adalah property dinamis: bila config bernama
         # lain, Groovy memberi null dan AGP diam-diam memakai debug key.
         # getByName("release") membuat masalah itu terlihat sebagai error.
