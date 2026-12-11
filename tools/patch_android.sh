@@ -813,8 +813,11 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
     die "KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD.
        Keystore PKCS12 hanya punya satu password, jadi penandatanganan akan
        gagal dengan 'Given final block not properly padded'.
-       Perbaikan: isi secret KEY_PASSWORD dengan nilai yang SAMA PERSIS
-       seperti KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
+       Perbaikan (pilih salah satu):
+         a) HAPUS secret KEY_PASSWORD — skrip otomatis memakai
+            KEYSTORE_PASSWORD. Paling aman, tidak ada risiko salah salin.
+         b) Isi KEY_PASSWORD dengan nilai yang SAMA PERSIS seperti
+            KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
        Lihat docs/SECRETS.md bagian 6.
 
        Bukti (sidik jari, bukan passwordnya):
@@ -823,7 +826,14 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
        Bila panjangnya sama tetapi sidik jari berbeda, kemungkinan besar ada
        spasi/newline di ujung salah satu nilai."
   fi
-  log "password store dan key konsisten"
+  # Sebutkan SUMBER password yang dipakai. Tanpa ini, log hanya berkata
+  # "konsisten" dan tidak bisa membuktikan apakah secret KEY_PASSWORD sudah
+  # dihapus atau masih diisi nilai yang kebetulan sama.
+  if [ -n "${KEY_PASSWORD:-}" ]; then
+    log "password store dan key konsisten (KEY_PASSWORD diisi, sama dengan KEYSTORE_PASSWORD)"
+  else
+    log "password store dan key konsisten (KEY_PASSWORD kosong — memakai KEYSTORE_PASSWORD)"
+  fi
 
   # storeFile HARUS absolut.
   # Sebelumnya berisi "miyochat-release.jks", yang oleh Gradle diresolusi

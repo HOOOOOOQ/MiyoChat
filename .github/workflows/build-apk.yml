@@ -447,8 +447,12 @@ jobs:
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
           # Bandingkan dengan SHA-1 terdaftar (case-insensitive, tanpa spasi).
-          NORM_SHA1="$(echo "$SHA1" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
-          NORM_EXPECTED="$(echo "${EXPECTED_SHA1:-}" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
+          # Normalisasi: huruf besar + buang SEMUA pemisah (spasi dan titik dua).
+          # Sebelumnya hanya spasi yang dibuang, sementara apksigner mencetak
+          # tanpa titik dua dan nilai terdaftar memakai titik dua — sehingga
+          # build 48812578287 melaporkan "BEDA" padahal sidik jarinya identik.
+          NORM_SHA1="$(echo "$SHA1" | tr '[:lower:]' '[:upper:]' | tr -d ' :')"
+          NORM_EXPECTED="$(echo "${EXPECTED_SHA1:-}" | tr '[:lower:]' '[:upper:]' | tr -d ' :')"
           # PENJAGA: bila keystore dikonfigurasi tetapi APK masih bertanda
           # tangan debug, build harus GAGAL. Sebelumnya APK "release" lolos
           # dengan CN=Android Debug karena storeFile tidak ditemukan Gradle.
