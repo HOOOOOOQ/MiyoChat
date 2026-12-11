@@ -170,6 +170,12 @@ if not has_signing_block and android_block:
             f"{indent}            keyPassword = props[\"keyPassword\"] as String\n"
             f"{indent}            storeFile = file(props[\"storeFile\"] as String)\n"
             f"{indent}            storePassword = props[\"storePassword\"] as String\n"
+            f"{indent}            // Tanpa baris ini, kegagalan signing tampak seperti sukses:\n"
+            f"{indent}            // APK tetap terbentuk dengan debug key. Log membuktikan\n"
+            f"{indent}            // keystore benar-benar dipakai.\n"
+            f"{indent}            println(\"[miyochat] release signing: \" + props[\"keyAlias\"] + \" @ \" + propsFile)\n"
+            f"{indent}        }} else {{\n"
+            f"{indent}            println(\"[miyochat] WARNING: key.properties tidak ada — memakai debug signing\")\n"
             f"{indent}        }}\n"
             f"{indent}    }}\n"
             f"{indent}}}\n"
@@ -753,7 +759,31 @@ fi
 KEY_PROPS="$ANDROID_DIR/key.properties"
 if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   mkdir -p "$ANDROID_DIR/app"
-  echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_DIR/app/miyochat-release.jks"
+  if ! printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_DIR/app/miyochat-release.jks" 2>/dev/null; then
+    # Jangan lanjut dengan keystore rusak: lebih baik gagal jelas sekarang
+    # daripada menghasilkan APK debug yang dikira release.
+    die "KEYSTORE_BASE64 tidak bisa di-decode (base64 rusak/terpotong)"
+  fi
+  # Diagnostik aman: hanya ukuran & tipe container, TIDAK ada isi rahasia.
+  JKS_SIZE="$(wc -c < "$ANDROID_DIR/app/miyochat-release.jks" | tr -d ' ')"
+  log "keystore ter-decode: ${JKS_SIZE} byte"
+  if [ "${JKS_SIZE:-0}" -lt 1000 ]; then
+    die "keystore hanya ${JKS_SIZE} byte — hampir pasti secret terpotong"
+  fi
+  # Sidik jari keystore untuk dicocokkan dengan sertifikat APK. BUKAN rahasia:
+  # sidik sertifikat memang didaftarkan ke Firebase/Google Cloud.
+  if command -v keytool >/dev/null 2>&1; then
+    JKS_SHA="$(keytool -list -v -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
+      -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')"
+    if [ -n "$JKS_SHA" ]; then
+      log "keystore SHA-256: $JKS_SHA"
+    else
+      warn "keytool tidak bisa membaca keystore — password/alias salah?"
+    fi
+    ENTRY_COUNT="$(keytool -list -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
+      -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -c 'PrivateKeyEntry')"
+    log "entri PrivateKeyEntry: ${ENTRY_COUNT:-?} (diharapkan >=1, alias ${KEY_ALIAS:-miyochat})"
+  fi
   # storeFile HARUS absolut.
   # Sebelumnya berisi "miyochat-release.jks", yang oleh Gradle diresolusi
   # terhadap *root project* (mobile/android/), padahal berkasnya ditulis ke
