@@ -181,8 +181,30 @@ function createPackage({ workDir, env }) {
   fs.writeFileSync(path.join(stage, '.env'), buildEnvFile(env), { mode: 0o600 });
   log(`isi paket: ${files.length} berkas`);
 
+  // Wings memakai libarchive dan lebih andal mendeteksi .tar.gz yang dibuat
+  // dengan header eksplisit (bukan stream gzip dari pipe). `--format=gnu`
+  // dan tanpa path absolut menghindari entri aneh seperti ././@LongLink.
   const archive = path.join(workDir, 'miyochat-server.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', stage, '.'], { stdio: 'inherit' });
+  execFileSync(
+    'tar',
+    [
+      '-czf',
+      archive,
+      '--format=gnu',
+      '--owner=0',
+      '--group=0',
+      '--numeric-owner',
+      '-C',
+      stage,
+      './package.json',
+      './package-lock.json',
+      './src',
+      './.env',
+      './.env.example',
+      ...(INCLUDE_DEPS ? ['./node_modules'] : [])
+    ],
+    { stdio: 'inherit' }
+  );
   return archive;
 }
 
@@ -328,6 +350,22 @@ async function writeRemoteFile(panelUrl, apiKey, serverIdentifier, remotePath, c
   });
 }
 
+/** Unggah seluruh isi folder satu berkas per request (fallback tanpa shell). */
+async function uploadTree(panelUrl, apiKey, serverIdentifier, stageDir, base = '') {
+  const entries = fs.readdirSync(stageDir, { withFileTypes: true });
+  for (const entry of entries) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    const abs = path.join(stageDir, entry.name);
+    if (entry.isDirectory()) {
+      await ensureFolder(panelUrl, apiKey, serverIdentifier, `/${base}`, entry.name);
+      await uploadTree(panelUrl, apiKey, serverIdentifier, abs, rel);
+    } else {
+      const buffer = fs.readFileSync(abs);
+      await uploadFile(panelUrl, apiKey, serverIdentifier, `/${base}`, buffer, entry.name);
+    }
+  }
+}
+
 /** Buat folder (abaikan bila sudah ada). */
 async function ensureFolder(panelUrl, apiKey, serverIdentifier, root, name) {
   try {
@@ -435,11 +473,21 @@ async function main() {
 
   // 3. Ekstrak lewat endpoint decompress Client API — TIDAK butuh shell.
   log('mengekstrak paket lewat API (decompress)');
-  await api(panelUrl, apiKey, `/servers/${server.identifier}/files/decompress`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ root: REMOTE_DIR, file: `/${uploadName}` })
-  });
+  let extraction = 'decompress';
+  try {
+    await api(panelUrl, apiKey, `/servers/${server.identifier}/files/decompress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ root: REMOTE_DIR, file: `/${uploadName}` })
+    });
+  } catch (error) {
+    // Daemon Wings bisa menolak arsip (500 DaemonConnectionException) pada
+    // hosting yang membatasi. Fallback: unggah berkas satu per satu, tetap
+    // tanpa shell. Lebih lambat, tetapi tidak bergantung pada daemon.
+    warn(`decompress gagal (${redact(error.message)}). Beralih ke unggah per berkas.`);
+    extraction = 'per-file';
+    await uploadTree(panelUrl, apiKey, server.identifier, path.join(workDir, 'stage'));
+  }
 
   // 4. Pastikan hasil ekstraksi benar-benar ada sebelum server dinyalakan.
   const rootFiles = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
@@ -449,7 +497,11 @@ async function main() {
         `Isi root: ${rootFiles.map((f) => f.name).join(', ')}`
     );
   }
-  log(`root server berisi ${rootFiles.length} entri; kode & node_modules siap`);
+  const hasDeps = rootFiles.some((item) => item.name === 'node_modules');
+  if (INCLUDE_DEPS && !hasDeps) {
+    throw new Error('node_modules tidak ada di root server setelah deploy.');
+  }
+  log(`root server berisi ${rootFiles.length} entri; kode${hasDeps ? ' & node_modules' : ''} siap (${extraction})`);
 
   // 5. Hapus arsip agar tidak menumpuk, lalu nyalakan server.
   await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
