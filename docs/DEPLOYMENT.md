@@ -66,6 +66,142 @@ Folder dibuat otomatis, file disimpan mode `0600`, dan nama file acak. **Jangan*
 Backup: sertakan `UPLOAD_DIR` + database MongoDB. Ciphertext yang ter-backup tidak bisa dibaca
 tanpa kunci perangkat (lihat `E2EE.md`).
 
+## Deploy otomatis lewat GitHub Actions (cara utama)
+
+Workflow **Deploy Server** (`.github/workflows/deploy-server.yml`) berjalan saat ada push ke
+`main` yang mengubah `server/**`, atau manual lewat **Run workflow**.
+
+Urutannya: `npm ci` → `npm test` (berhenti bila gagal) → validasi secret → susun `.env` →
+kirim kode sebagai **satu arsip tar.gz** → `npm ci --omit=dev` → restart → cek `/api/health`.
+
+### Secret & variable yang dibaca
+
+| Nama | Jenis | Wajib | Isi |
+|---|---|---|---|
+| `MONGODB_URI` | secret | ✅ | string koneksi MongoDB |
+| `JWT_SECRET` | secret | ✅ | ≥ 32 karakter acak |
+| `GOOGLE_CLIENT_ID` | secret | ✅ | OAuth client ID tipe **Web** |
+| `PTERO_PANEL_URL` | secret | ✅ | `https://panel.domain.com` (tanpa `/api`) |
+| `PTERO_API_KEY` | secret | ✅ | Client API key akun panel (**bukan** Application API key) |
+| `PTERO_SERVER_ID` | secret | ✅ | ID server di panel (angka) atau UUID/identifier-nya |
+| `CORS_ORIGINS` | secret/variable | — | origin web, dipisah koma |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | secret | — | kosong = push mati, server tetap jalan |
+| `NODE_ENV`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL`, `UPLOAD_DIR`, `TRUST_PROXY` | variable | — | default aman sudah dipakai bila kosong |
+| `API_BASE_URL` | secret/variable | — | bila diisi, workflow mengecek `{API_BASE_URL}/health` |
+
+**`PORT` tidak ditulis ke `.env`.** Pterodactyl menyuntikkan port alokasi sendiri lewat
+environment container; menulisnya di `.env` justru bisa bentrok. Server membaca `PORT`
+atau `SERVER_PORT` dan bind ke `0.0.0.0`.
+
+### Yang dijaga workflow
+
+- **Secret tidak pernah dicetak.** Semua nilai di-mask dengan `::add-mask::` sebelum dipakai.
+  Bila ada yang kosong, workflow gagal dan menyebut **nama** variabel yang hilang.
+- **`uploads/` tidak pernah disentuh.** Arsip hanya berisi kode; folder `uploads/` dibuat
+  ulang bila belum ada, tidak pernah dihapus.
+- **Satu arsip, bukan banyak unggahan.** Client API Pterodactyl hanya bisa mengunggah satu
+  berkas per request; mengunggah 40 file satu per satu rawan gagal di tengah sehingga server
+  berisi campuran kode lama dan baru.
+- **`GOOGLE_CLIENT_ID` dibandingkan dengan `GOOGLE_WEB_CLIENT_ID`.** Bila berbeda, workflow
+  memberi **peringatan** (bukan gagal) tanpa mencetak nilai keduanya.
+
+### Bila Pterodactyl API tidak tersedia
+
+Gejalanya: `Pterodactyl GET / → 401/403/404`, `Server X tidak terlihat oleh API key ini`, atau
+`deploy` berhenti di langkah "mengambil identitas server". Penyebab umum: API key salah tipe
+(Application vs Client), key dicabut, IP GitHub diblokir, atau panel mematikan Client API.
+
+Jalur manual (tidak butuh API sama sekali):
+
+1. **Susun paket di runner lokal/CI** — workflow selalu bisa dijalankan dalam mode
+   *dry run* (Run workflow → `dry_run: true`). Paket `miyochat-server.tar.gz` dibuat di folder
+   sementara runner; alternatifnya jalankan sendiri:
+   ```bash
+   MONGODB_URI=... JWT_SECRET=... GOOGLE_CLIENT_ID=... \
+     node tools/deploy_pterodactyl.mjs --dry-run --keep-package
+   ```
+   Perintah itu mencetak lokasi `miyochat-server.tar.gz` (sudah memuat `.env`).
+2. **Bila tidak bisa menjalankan skrip**, buat arsip manual dari isi `server/` (tanpa
+   `node_modules`, tanpa `.env`):
+   ```bash
+   cd server && tar -czf ../miyochat-server.tar.gz \
+     --exclude=node_modules --exclude=.env --exclude=uploads --exclude='*.log' .
+   ```
+3. Di panel: **File Manager** → masuk ke root server → **Upload** arsip → klik kanan arsip →
+   **Unarchive**. Root server adalah `/home/container`.
+4. Buat `.env` lewat **File Manager → New file** bernama `.env`, isi dengan variabel di bawah
+   (nilai asli Anda, **jangan** ditempel ke chat atau commit). `.env` di server berbeda dari
+   variabel tab Startup: keduanya sama-sama dibaca `dotenv`, tetapi `.env` lebih mudah diperiksa.
+5. **Jangan** unggah/hapus folder `uploads/`.
+6. Jalankan **Install** (bila egg menyediakan) atau buka **Console** lalu:
+   ```
+   npm ci --omit=dev
+   ```
+7. **Start** server, cek Console: `MiyoChat API listening on http://0.0.0.0:<port>`.
+
+Kerangka `.env` versi placeholder (ganti setiap `…` dengan nilai Anda; **tanpa** `PORT`):
+
+```env
+NODE_ENV=production
+MONGODB_URI=mongodb+srv://USER:PASSWORD@cluster.example.mongodb.net/miyochat
+JWT_SECRET=GANTI_DENGAN_48_KARAKTER_ACAK
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_TTL=30d
+GOOGLE_CLIENT_ID=xxxxx.apps.googleusercontent.com
+CORS_ORIGINS=https://domain-web-anda
+UPLOAD_DIR=/home/container/uploads
+TRUST_PROXY=1
+FIREBASE_SERVICE_ACCOUNT_BASE64=
+```
+
+> `JWT_REFRESH_TTL` menerima format `30d` / `12h` / `90m` (dibulatkan ke atas, minimal 1 hari).
+> `REFRESH_TTL_DAYS` (angka) masih didukung dan menang bila keduanya diisi.
+
+### Cek keberhasilan
+
+- `/healthz` → `{"ok":true,...}` (tanpa rate limit, untuk uptime monitor).
+- `/api/health` → `{"ok":true,"features":{"push":true|false,...}}`.
+- Bila `API_BASE_URL` diisi, workflow menunggu hingga 2 menit sampai `/api/health` menjawab 200.
+
+## HTTPS untuk server Pterodactyl (wajib untuk APK release)
+
+Aplikasi Android versi release **menolak** `http://` dan `ws://` (Android memblokir
+cleartext traffic). Jadi `API_BASE_URL` harus `https://…` dan `WS_BASE_URL` harus `wss://…`.
+Pterodactyl memberikan **IP:port** mentah, bukan domain, sehingga perlu satu lapisan tambahan.
+
+### Pilihan 1 — Cloudflare Tunnel (tanpa buka port, tanpa domain baru)
+
+Cocok bila panel hanya memberi IP:port dan Anda tidak ingin menyentuh firewall.
+
+1. Beli/pakai domain apa pun yang sudah memakai Cloudflare sebagai DNS (domain murah sudah cukup).
+2. Di mesin yang bisa menjangkau port server (boleh VPS kecil, boleh server itu sendiri):
+   ```bash
+   cloudflared tunnel login
+   cloudflared tunnel create miyochat
+   cloudflared tunnel route dns miyochat api.domain-anda.com
+   cloudflared tunnel run --url http://IP:PORT miyochat
+   ```
+3. Hasilnya `https://api.domain-anda.com` → diteruskan ke `http://IP:PORT` Anda.
+   WebSocket otomatis didukung Cloudflare.
+4. `API_BASE_URL=https://api.domain-anda.com/api`, `WS_BASE_URL=wss://api.domain-anda.com/ws`.
+
+> Cloudflare gratis membatasi ukuran unggahan (100 MB) — di atas `MAX_UPLOAD_BYTES` default
+> (10 MB), jadi tidak masalah.
+
+### Pilihan 2 — domain + reverse proxy (Nginx/Caddy) di VPS
+
+1. Arahkan `api.domain-anda.com` (A record) ke IP VPS yang menjalankan reverse proxy.
+2. Pasang Nginx/Caddy, lalu pakai blok Nginx pada bagian di atas (dukung **WebSocket upgrade**).
+3. Sertifikat: `certbot --nginx -d api.domain-anda.com` (Let's Encrypt) atau Caddy yang
+   mengurus TLS otomatis.
+
+### Yang tidak bisa dipakai
+
+- `http://IP:PORT` langsung → ditolak APK release.
+- IP publik dengan port 80/443 tapi tanpa domain → butuh TLS; sertifikat untuk IP jarang
+  didukung Let's Encrypt.
+- Vercel Functions → tidak mendukung WebSocket (lihat bagian Vercel).
+
 ## Web + API di Vercel (satu project, satu domain)
 
 Repo sudah menyertakan `vercel.json` di **root** dan fungsi `api/index.js`, jadi web
@@ -115,7 +251,7 @@ perlu menjalankan `build_assets.sh`.
 
 | Variabel | Wajib | Default | Catatan |
 |---|---|---|---|
-| `PORT` | ✅ | 3000 | Port dari panel |
+| `PORT` / `SERVER_PORT` | — | 3000 | Port dari panel; tidak perlu ditulis di `.env` |
 | `MONGODB_URI` | ✅ | — | Server menolak start tanpa ini |
 | `JWT_SECRET` | ✅ | — | ≥ 32 karakter di production |
 | `GOOGLE_CLIENT_ID` | ✅ (prod) | — | Web client ID, audience ID token |
