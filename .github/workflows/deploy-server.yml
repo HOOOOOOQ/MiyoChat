@@ -35,8 +35,9 @@ on:
         default: false
 
 permissions:
-  # contents:write hanya untuk ringkasan diagnosa yang sudah disanitasi.
-  contents: write
+  # Workflow tidak menulis apa pun ke repo. Log deploy tidak pernah
+  # dipublikasikan (lihat catatan pada langkah "Tampilkan langkah terakhir").
+  contents: read
 
 concurrency:
   # Deploy tidak boleh berjalan bersamaan: dua unggahan sekaligus bisa
@@ -258,30 +259,25 @@ jobs:
       # Percobaan sebelumnya menunjukkan ::add-mask:: tidak cukup: nilai
       # rahasia tetap tertulis ke berkas yang di-commit. Risiko itu tidak
       # sepadan; gunakan halaman run Actions untuk membaca log.
-      - name: Publikasikan diagnosa tersanitasi
+      # DIHAPUS PERMANEN: publikasi log deploy ke repo.
+      # Percobaan sebelumnya membuktikan ::add-mask:: TIDAK melindungi isi
+      # berkas — nilai rahasia tetap tertulis ke ci-logs/ dan tersimpan di
+      # riwayat git. Satu-satunya perlindungan yang benar adalah tidak menulis
+      # log ke repo sama sekali. Untuk diagnosa, baca halaman run Actions.
+      - name: Tampilkan langkah terakhir di Summary (tanpa nilai)
         if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -uo pipefail
-          # Sanitasi berlapis: hanya baris [deploy], tanpa '=' (kunci=nilai),
-          # tanpa kata sandi/host basis data, lalu pola token panel disamarkan.
-          {
-            echo "run: ${RUN_URL}"
-            echo
-            grep -E '^\[deploy\]' /tmp/deploy.log 2>/dev/null \
-              | grep -viE 'mongodb(\+srv)?://|password|secret|ptl[ac]_|bearer|@[a-z0-9.-]+\.(net|com)' \
-              | sed -E 's/ptl[ac]_[A-Za-z0-9]+/[DISAMARKAN]/g' \
-              | tail -20
-          } > /tmp/diag.md
-          B64="$(base64 -w0 /tmp/diag.md)"
-          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/deploy-${RUN_ID}.txt" \
-            -f message="ci log deploy ${RUN_ID}" -f content="$B64" -f branch="main" \
-            || echo "::warning::pencatatan log opsional gagal"
-
+          if [ -f /tmp/deploy.log ]; then
+            {
+              echo ""
+              echo "### Langkah deploy terakhir"
+              echo '```'
+              # Hanya baris status; baris yang memuat '=' (kunci=nilai) dibuang.
+              grep -E '^\[deploy\]' /tmp/deploy.log | grep -v '=' | tail -12 || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Panduan Startup Command (WAJIB, sekali saja)
         if: always()
