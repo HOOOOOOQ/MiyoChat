@@ -799,6 +799,18 @@ EOF
   # Salinan di root project: template lama & Gradle lain mencarinya di sini.
   cp "$KEY_PROPS" "$ANDROID_DIR/key.properties.root" 2>/dev/null || true
   log "key.properties dibuat dari Secrets (storeFile absolut)"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+      echo ""
+      echo "### Diagnostik keystore"
+      echo '```text'
+      echo "ukuran keystore : ${JKS_SIZE:-?} byte"
+      echo "SHA-256 keystore: ${JKS_SHA:-tidak terbaca}"
+      echo "entri PrivateKey: ${ENTRY_COUNT:-?}"
+      echo "storeFile       : $ANDROID_DIR/app/miyochat-release.jks"
+      echo '```'
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
 else
   warn "KEYSTORE_BASE64 tidak ada — APK akan ditandatangani dengan debug key (hanya untuk uji)"
 fi
