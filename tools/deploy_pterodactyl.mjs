@@ -36,6 +36,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SERVER_DIR = path.join(ROOT, 'server');
 const REMOTE_DIR = '/'; // root server Pterodactyl = /home/container
 
+// `new Set(process.argv)` memasukkan SEMUA argumen (termasuk path skrip dan
+// nilai apa pun), sehingga `args.has('--with-deps')` bisa benar tanpa flag.
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
 // --with-deps dipakai CI (node_modules sudah diinstal dengan --omit=dev).
@@ -60,6 +62,28 @@ const mask = (value) => {
   if (!SECRETS.includes(value)) SECRETS.push(value);
   console.log(`::add-mask::${value}`);
 };
+
+/**
+ * Daftarkan rahasia dari environment TANPA mencetak apa pun.
+ *
+ * Kenapa penting: `console.log('::add-mask::VALUE')` tetap menuliskan nilai
+ * aslinya ke stdout, dan stdout itulah yang masuk ke berkas log. Pemanggil
+ * `tee` menyimpan baris tersebut apa adanya. Karena itu pemanggilan mask()
+ * untuk nilai rahasia HARUS dihindari; GitHub sudah menyensor nilai yang
+ * berasal dari `secrets.*` tanpa perlu ::add-mask::.
+ */
+const registerSecret = (value) => {
+  if (value && !SECRETS.includes(value)) SECRETS.push(value);
+};
+
+const SECRET_ENV_KEYS = [
+  'PTERO_API_KEY',
+  'MONGODB_URI',
+  'JWT_SECRET',
+  'GOOGLE_CLIENT_ID',
+  'FIREBASE_SERVICE_ACCOUNT_BASE64',
+  'MEDIA_SIGNING_SECRET'
+];
 
 /** Ganti setiap nilai rahasia yang muncul di teks dengan [DISAMARKAN]. */
 const redact = (text) => {
@@ -252,10 +276,37 @@ async function uploadFile(panelUrl, apiKey, serverIdentifier, remotePath, buffer
   form.append('files', blob, filename);
   const endpoint = `/servers/${serverIdentifier}/files/upload?directory=${encodeURIComponent(remotePath)}`;
   // Client API Pterodactyl mengekspos unggahan sebagai GET dengan body
-  // multipart (`api/client/servers/{id}/files/upload`). Menggunakan POST
-  // menghasilkan 405 MethodNotAllowedHttpException.
-  const result = await api(panelUrl, apiKey, endpoint, { method: 'GET', body: form });
-  return result;
+  // multipart. `fetch` (undici) MENOLAK body pada GET — "Request with
+  // GET/HEAD method cannot have body" — jadi digunakan curl.
+  const url = `${panelUrl.replace(/\/+$/, '')}/api/client${endpoint}`;
+  // Berkas sementara agar curl membaca dari disk (arsip bisa puluhan MB).
+  const tmp = path.join(process.env.RUNNER_TEMP || '/tmp', `upload-${Date.now()}.tar.gz`);
+  fs.writeFileSync(tmp, buffer);
+  try {
+    const output = execFileSync(
+      'curl',
+      [
+        '-sS',
+        '-X', 'GET',
+        '-H', `Authorization: Bearer ${apiKey}`,
+        '-H', 'Accept: application/json',
+        '-F', `files=@${tmp};filename=${filename}`,
+        '-w', '\n%{http_code}',
+        url
+      ],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
+    );
+    const lines = output.trim().split('\n');
+    const status = Number(lines.pop());
+    const body = lines.join('\n');
+    if (!Number.isFinite(status) || status < 200 || status >= 300) {
+      const hint = status === 404 ? ' (server id atau endpoint salah)' : '';
+      throw new Error(`Unggah gagal: HTTP ${status}${hint} ${redact(body.slice(0, 300))}`);
+    }
+    return body ? JSON.parse(body) : null;
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 /** Daftar isi sebuah direktori di server. */
@@ -336,16 +387,12 @@ async function main() {
     }
   }
   // Daftarkan rahasia lebih dulu supaya bisa disamarkan dari log apa pun.
-  for (const key of [
-    'PTERO_API_KEY',
-    'MONGODB_URI',
-    'JWT_SECRET',
-    'GOOGLE_CLIENT_ID',
-    'FIREBASE_SERVICE_ACCOUNT_BASE64',
-    'CORS_ORIGINS',
-    'MEDIA_SIGNING_SECRET'
-  ]) {
-    mask(process.env[key]);
+  // Tanpa ::add-mask:: — lihat catatan di registerSecret().
+  for (const key of SECRET_ENV_KEYS) registerSecret(process.env[key]);
+  // Jaring pengaman: token panel selalu berawalan ptlc_/ptla_.
+  for (const item of Object.values(process.env)) {
+    const token = /^ptl[ac]_[A-Za-z0-9]{8,}$/.exec(item || '');
+    if (token) registerSecret(token[0]);
   }
 
   const workDir = process.env.RUNNER_TEMP || fs.mkdtempSync(path.join('/tmp', 'miyo-deploy-'));
