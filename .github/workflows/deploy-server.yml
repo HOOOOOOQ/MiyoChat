@@ -28,6 +28,11 @@ on:
         required: false
         type: boolean
         default: false
+      diagnose:
+        description: 'Diagnosa unggah: kirim satu berkas uji ke root lalu berhenti'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   # contents:write hanya untuk ringkasan diagnosa yang sudah disanitasi.
@@ -171,6 +176,12 @@ jobs:
           fi
 
           set +e
+          # MODE_DIAGNOSE=true (workflow_dispatch input) hanya menguji unggah
+          # satu berkas kecil lalu berhenti, tanpa mengubah kode server.
+          if [ "${{ inputs.diagnose }}" = "true" ]; then
+            node tools/deploy_pterodactyl.mjs --diagnose 2>&1 | tee /tmp/deploy.log
+            exit $?
+          fi
           node tools/deploy_pterodactyl.mjs 2>&1 | tee /tmp/deploy.log
           STATUS=${PIPESTATUS[0]}
           set -e

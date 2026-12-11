@@ -455,6 +455,28 @@ async function main() {
   const sizeKb = (fs.statSync(archive).size / 1024).toFixed(0);
   log(`paket siap: ${path.basename(archive)} (${sizeKb} KB)`);
 
+  if (args.has('--diagnose')) {
+    const panelUrl = process.env.PTERO_PANEL_URL || '';
+    const apiKey = process.env.PTERO_API_KEY || '';
+    const server = await resolveServer(panelUrl, apiKey, process.env.PTERO_SERVER_ID || '');
+    log(`server: ${redact(server.name)} (${server.identifier})`);
+    const before = await listDirectory(panelUrl, apiKey, server.identifier, '/');
+    log(`root awal: ${before.map((f) => f.name).join(', ') || '(kosong)'}`);
+    await uploadFile(panelUrl, apiKey, server.identifier, '/', Buffer.from('diagnose'), 'miyo-probe.txt');
+    const after = await listDirectory(panelUrl, apiKey, server.identifier, '/');
+    log(`root sesudah: ${after.map((f) => f.name).join(', ') || '(kosong)'}`);
+    const listed = after.some((f) => f.name === 'miyo-probe.txt');
+    log(listed ? 'HASIL: unggah ke root BERHASIL terlihat' : 'HASIL: unggah ke root TIDAK terlihat');
+    if (listed) {
+      await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ root: '/', files: ['miyo-probe.txt'] })
+      }).catch(() => {});
+    }
+    return;
+  }
+
   if (dryRun) {
     log('mode --dry-run: tidak ada permintaan jaringan. Paket + .env ada di folder kerja.');
     if (keepPackage) log(`paket: ${archive}`);
@@ -471,6 +493,9 @@ async function main() {
   log('memastikan folder uploads ada (tidak dihapus)');
   await ensureFolder(panelUrl, apiKey, server.identifier, REMOTE_DIR, 'uploads');
 
+  const before = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR).catch(() => []);
+  log(`root sebelum deploy: ${before.map((f) => f.name).join(', ') || '(kosong)'}`);
+
   if (!args.has('--skip-stop')) {
     log('menghentikan server sebelum mengganti berkas');
     await setPower(panelUrl, apiKey, server.identifier, 'stop');
@@ -484,6 +509,14 @@ async function main() {
   const buffer = fs.readFileSync(archive);
   const uploadName = 'miyochat-deploy.tar.gz';
   await uploadFile(panelUrl, apiKey, server.identifier, REMOTE_DIR, buffer, uploadName);
+  const afterUpload = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
+  if (!afterUpload.some((f) => f.name === uploadName)) {
+    throw new Error(
+      `Arsip tidak muncul di root server setelah unggah dengan status sukses. ` +
+        `Isi root: ${afterUpload.map((f) => f.name).join(', ')}`
+    );
+  }
+  log('arsip terunggah dan terlihat di root');
 
   // 3. Ekstrak lewat endpoint decompress Client API — TIDAK butuh shell.
   log('mengekstrak paket lewat API (decompress)');
