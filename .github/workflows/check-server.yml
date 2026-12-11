@@ -1,0 +1,90 @@
+# =============================================================================
+# Cek alamat server + kesiapan HTTPS (Tahap 4).
+#
+# Menjalankan tools/check-allocation.mjs dengan secret repo, lalu menulis
+# HASILNYA ke ci-logs/ supaya bisa dibaca tanpa membuka Actions.
+#
+# Yang ditulis hanya: nama server, identifier, status, IP:port allocation,
+# dan hasil uji /api/health. TIDAK ada API key, TIDAK ada nilai rahasia.
+# Membaca PTERO_API_KEY hanya dari secret, tidak pernah mencetaknya.
+# =============================================================================
+name: Cek Server
+
+on:
+  workflow_dispatch:
+    inputs:
+      https_host:
+        description: 'Domain HTTPS yang mau diuji (kosongkan bila belum ada)'
+        required: false
+        default: ''
+  # Berjalan sekali saat berkas ini ditambahkan, agar hasilnya langsung ada.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/check-server.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: check-server
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Periksa allocation & HTTPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+      PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+      PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+      HTTPS_HOST: ${{ inputs.https_host }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Jalankan check-allocation
+        id: cek
+        run: |
+          set +e
+          ARGS=""
+          if [ -n "${HTTPS_HOST:-}" ]; then ARGS="--https-host=${HTTPS_HOST}"; fi
+          # shellcheck disable=SC2086
+          node tools/check-allocation.mjs $ARGS 2>&1 | tee /tmp/cek.txt
+          STATUS=${PIPESTATUS[0]}
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Hasil cek server"
+            echo ""
+            echo '```text'
+            cat /tmp/cek.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Skrip ini tidak pernah mencetak API key, jadi aman disalin apa adanya.
+          exit 0
+
+      - name: Simpan hasil ke ci-logs
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
+            echo "status_keluar: ${{ steps.cek.outputs.status }}"
+            echo ""
+            cat /tmp/cek.txt 2>/dev/null || echo "(tidak ada keluaran)"
+          } > /tmp/hasil.txt
+          B64="$(base64 -w0 /tmp/hasil.txt)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/server-${RUN_ID}.txt" \
+            -f message="hasil cek server ${RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan hasil opsional gagal"
