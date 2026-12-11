@@ -4,21 +4,18 @@
 // Application API — key user tidak bisa membuat server, tapi bisa mengelola
 // server yang sudah ada).
 //
-// Catatan API (penting, sering salah):
-//   * Unggah berkas  : GET  /api/client/servers/{id}/files/upload?directory=/  (body multipart)
-//   * Tulis berkas   : POST /api/client/servers/{id}/files/write?file=/x
-//   * Perintah shell : TIDAK ADA di Client API. Satu-satunya jalan adalah
-//                      konsol WebSocket (GET /websocket → event "send command").
-//     POST /command akan dijawab 405; memakai Application API butuh key lain.
+// Catatan API (penting, hasil percobaan langsung di panel sungguhan):
+//   * files/upload?directory=/  → menjawab 2xx tetapi berkas TIDAK muncul di
+//     root (run 48750272590). Tidak dipakai untuk kode.
+//   * files/write?file=/x       → POST teks biasa, menulis isi persis. INI
+//     yang dipakai: satu berkas base64 berisi seluruh paket.
+//   * files/decompress          → 500 DaemonConnectionException di hosting ini.
+//   * Perintah shell            → TIDAK ADA di Client API. Karena itu ekstraksi
+//     + npm ci dijalankan oleh server/scripts/prestart.mjs saat Start.
 //
-// Kenapa tar.gz dan bukan unggah file satu per satu:
-//   * Client API hanya punya endpoint unggah satu berkas; mengunggah ±40 file
-//     berarti 40 request dan rawan gagal di tengah (server setengah terbarui).
-//   * Satu arsip = satu operasi tulis, sehingga kegagalan tidak meninggalkan
-//     campuran kode lama/baru.
-//
-// Yang TIDAK disentuh: `uploads/`, `.env`, dan apa pun di luar daftar yang
-// dikirim. Folder uploads dibuat/dipertahankan secara eksplisit.
+// Alur: stop → tulis miyochat-payload.b64 (files/write) → start.
+// Server menjalankan `node scripts/prestart.mjs && npm start` (lihat Startup
+// Command di docs/DEPLOYMENT.md), yang mengekstrak payload + npm ci.
 //
 // Pemakaian:
 //   node tools/deploy_pterodactyl.mjs --dry-run       # hanya menyusun paket
@@ -460,20 +457,33 @@ async function main() {
     const apiKey = process.env.PTERO_API_KEY || '';
     const server = await resolveServer(panelUrl, apiKey, process.env.PTERO_SERVER_ID || '');
     log(`server: ${redact(server.name)} (${server.identifier})`);
+    const probe = async (directory, label) => {
+      try {
+        await uploadFile(panelUrl, apiKey, server.identifier, directory, Buffer.from('diagnose'), 'miyo-probe.txt');
+      } catch (error) {
+        log(`${label}: unggah melempar error → ${redact(error.message)}`);
+        return false;
+      }
+      const items = await listDirectory(panelUrl, apiKey, server.identifier, directory).catch(() => []);
+      const ok = items.some((f) => f.name === 'miyo-probe.txt');
+      log(`${label}: ${ok ? 'TERLIHAT' : 'TIDAK terlihat'} (isi: ${items.map((f) => f.name).join(', ') || 'kosong'})`);
+      if (ok) {
+        await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ root: directory, files: ['miyo-probe.txt'] })
+        }).catch(() => {});
+      }
+      return ok;
+    };
+
     const before = await listDirectory(panelUrl, apiKey, server.identifier, '/');
     log(`root awal: ${before.map((f) => f.name).join(', ') || '(kosong)'}`);
-    await uploadFile(panelUrl, apiKey, server.identifier, '/', Buffer.from('diagnose'), 'miyo-probe.txt');
-    const after = await listDirectory(panelUrl, apiKey, server.identifier, '/');
-    log(`root sesudah: ${after.map((f) => f.name).join(', ') || '(kosong)'}`);
-    const listed = after.some((f) => f.name === 'miyo-probe.txt');
-    log(listed ? 'HASIL: unggah ke root BERHASIL terlihat' : 'HASIL: unggah ke root TIDAK terlihat');
-    if (listed) {
-      await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ root: '/', files: ['miyo-probe.txt'] })
-      }).catch(() => {});
-    }
+
+    const rootOk = await probe('/', 'root "/"');
+    // Uji kedua: subfolder yang pasti ada (src).
+    const srcOk = await probe('/src', 'subfolder "/src"');
+    log(`HASIL: root ${rootOk ? 'BISA' : 'TIDAK bisa'} ditulisi; subfolder ${srcOk ? 'BISA' : 'TIDAK bisa'} ditulisi`);
     return;
   }
 
@@ -504,63 +514,36 @@ async function main() {
     );
   }
 
-  // 2. Unggah paket ke root server.
-  log('mengunggah paket');
-  const buffer = fs.readFileSync(archive);
-  const uploadName = 'miyochat-deploy.tar.gz';
-  await uploadFile(panelUrl, apiKey, server.identifier, REMOTE_DIR, buffer, uploadName);
-  const afterUpload = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
-  if (!afterUpload.some((f) => f.name === uploadName)) {
+  // 2. Kirim kode sebagai SATU berkas base64 lewat files/write.
+  //
+  //    Tidak memakai files/upload: pada hosting ini endpoint itu menjawab
+  //    sukses tetapi berkas tidak pernah muncul di root (terbukti di run
+  //    48750272590), dan files/decompress ditolak daemon (500). files/write
+  //    adalah POST teks biasa yang menulis isi persis ke sebuah path.
+  //
+  //    Server mengekstraknya sendiri saat start lewat server/scripts/prestart.mjs
+  //    (lihat Startup Command di Summary / docs/DEPLOYMENT.md).
+  log('mengirim paket sebagai payload base64 lewat files/write');
+  const base64 = fs.readFileSync(archive).toString('base64');
+  const payloadPath = '/miyochat-payload.b64';
+  await writeRemoteFile(panelUrl, apiKey, server.identifier, payloadPath, base64);
+  const payloadCheck = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
+  const payloadThere = payloadCheck.some((f) => f.name === 'miyochat-payload.b64');
+  if (!payloadThere) {
     throw new Error(
-      `Arsip tidak muncul di root server setelah unggah dengan status sukses. ` +
-        `Isi root: ${afterUpload.map((f) => f.name).join(', ')}`
+      `Payload tidak terlihat di root setelah files/write. Isi root: ` +
+        `${payloadCheck.map((f) => f.name).join(', ')}`
     );
   }
-  log('arsip terunggah dan terlihat di root');
+  log(`payload terkirim (${(base64.length / 1024 / 1024).toFixed(1)} MB, base64)`);
 
-  // 3. Ekstrak lewat endpoint decompress Client API — TIDAK butuh shell.
-  log('mengekstrak paket lewat API (decompress)');
-  let extraction = 'decompress';
-  try {
-    await api(panelUrl, apiKey, `/servers/${server.identifier}/files/decompress`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ root: REMOTE_DIR, file: `/${uploadName}` })
-    });
-  } catch (error) {
-    // Daemon Wings bisa menolak arsip (500 DaemonConnectionException) pada
-    // hosting yang membatasi. Fallback: unggah berkas satu per satu, tetap
-    // tanpa shell. Lebih lambat, tetapi tidak bergantung pada daemon.
-    warn(`decompress gagal (${redact(error.message)}). Beralih ke unggah per berkas.`);
-    extraction = 'per-file';
-    await uploadTree(panelUrl, apiKey, server.identifier, path.join(workDir, 'stage'));
-  }
-
-  // 4. Pastikan hasil ekstraksi benar-benar ada sebelum server dinyalakan.
-  const rootFiles = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
-  if (!rootFiles.some((item) => item.name === 'package.json')) {
-    throw new Error(
-      `Ekstraksi selesai tetapi package.json tidak ada di root server. ` +
-        `Isi root: ${rootFiles.map((f) => f.name).join(', ')}`
-    );
-  }
-  if (INCLUDE_DEPS && !rootFiles.some((item) => item.name === 'node_modules')) {
-    throw new Error('node_modules tidak ada di root server setelah deploy.');
-  }
-  log(`root server berisi ${rootFiles.length} entri; kode siap (${extraction})`);
-
-  // 5. Hapus arsip agar tidak menumpuk, lalu nyalakan server.
-  await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ root: REMOTE_DIR, files: [uploadName] })
-  }).catch((error) => warn(`hapus arsip: ${error.message}`));
-
-  log('menyalakan server');
+  // 3. Nyalakan server: prestart mengekstrak payload + memasang dependensi.
+  log('menyalakan server (prestart akan mengekstrak payload)');
   await setPower(panelUrl, apiKey, server.identifier, 'start');
   await waitForState(panelUrl, apiKey, server.identifier, 'running', { timeoutMs: 120_000 }).catch((error) =>
     warn(`server belum running: ${error.message}`)
   );
+
   log('deploy selesai');
 }
 

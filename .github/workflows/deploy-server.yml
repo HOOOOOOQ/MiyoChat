@@ -283,23 +283,27 @@ jobs:
             || echo "::warning::pencatatan log opsional gagal"
 
 
-      - name: Panduan Startup Command (sekali saja)
+      - name: Panduan Startup Command (WAJIB, sekali saja)
         if: always()
         run: |
           {
             echo ""
-            echo "### Wajib sekali di panel: Startup Command"
+            echo "### ⚠️ Satu langkah manual di panel (sekali saja)"
             echo ""
-            echo "Kode dikirim **tanpa** \`node_modules\` (Client API hanya bisa satu berkas per"
-            echo "request; 7000+ unggahan membuat job timeout). Pasang dependensi sekali lewat"
-            echo "Startup Command di panel, lalu kembalikan ke \`npm start\`:"
+            echo "Berkas dikirim sebagai satu payload base64 (Client API tidak bisa"
+            echo "menjalankan shell, dan \`files/upload\`/\`files/decompress\` tidak"
+            echo "berfungsi di hosting ini). Ekstraksi + pemasangan dependensi"
+            echo "dilakukan **server itu sendiri** saat Start."
+            echo ""
+            echo "Di panel: **Startup** → isi **Startup Command** dengan:"
             echo ""
             echo '```bash'
-            echo "npm ci --omit=dev --no-audit --no-fund && npm start"
+            echo "node scripts/prestart.mjs && npm start"
             echo '```'
             echo ""
-            echo "Setelah konsol menampilkan \`MiyoChat API listening\`, ubah Startup Command"
-            echo "menjadi \`npm start\` agar tidak memasang ulang setiap restart."
+            echo "Lalu tekan **Start**. Console akan menampilkan \`[prestart] …\` diikuti"
+            echo "\`MiyoChat API listening …\`. Setelah itu deploy berikutnya tidak perlu"
+            echo "langkah manual lagi — payload baru diekstrak otomatis setiap start."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ringkasan deploy

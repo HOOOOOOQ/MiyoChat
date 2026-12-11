@@ -105,6 +105,30 @@ atau `SERVER_PORT` dan bind ke `0.0.0.0`.
 - **`GOOGLE_CLIENT_ID` dibandingkan dengan `GOOGLE_WEB_CLIENT_ID`.** Bila berbeda, workflow
   memberi **peringatan** (bukan gagal) tanpa mencetak nilai keduanya.
 
+### Startup Command di panel (wajib, sekali saja)
+
+Client API Pterodactyl **tidak bisa menjalankan perintah shell**, dan pada sebagian
+hosting (termasuk panel yang dipakai proyek ini) endpoint `files/upload?directory=/`
+menjawab sukses tetapi berkas tidak muncul, sementara `files/decompress` ditolak daemon
+(`500 DaemonConnectionException`).
+
+Karena itu alurnya:
+
+1. Workflow menulis **satu berkas** `miyochat-payload.b64` ke root server lewat
+   `files/write` (endpoint teks biasa yang andal).
+2. Panel menjalankan Startup Command berikut saat Start:
+
+   ```bash
+   node scripts/prestart.mjs && npm start
+   ```
+
+3. `server/scripts/prestart.mjs` mengekstrak payload, menghapusnya, lalu memasang
+   dependensi (`npm ci --omit=dev`) bila `package-lock.json` lebih baru dari
+   `node_modules`. Folder `uploads/` tidak pernah disentuh.
+
+Setel sekali di **Startup → Startup Command**, lalu cukup tekan **Start** pada setiap deploy.
+Bila `prestart` gagal, server berhenti dengan pesan jelas — tidak diam-diam memakai kode lama.
+
 ### Bila Pterodactyl API tidak tersedia
 
 Gejalanya: `Pterodactyl GET / → 401/403/404`, `Server X tidak terlihat oleh API key ini`, atau
