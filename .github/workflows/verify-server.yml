@@ -52,8 +52,11 @@ jobs:
                      try{
                        const j=JSON.parse(d);
                        const want=process.argv[1];
-                       const s=(j.data||[]).find(x=>x.attributes.identifier===want)
-                            || (j.data||[])[0];
+                       // JANGAN fallback ke server lain: dulu `|| data[0]`
+                       // membuat verifikasi diam-diam memeriksa server yang
+                       // BERBEDA dari PTERO_SERVER_ID (menemukan folder game
+                       // Pawn, bukan MiyoChat) dan menyesatkan diagnosis.
+                       const s=(j.data||[]).find(x=>x.attributes.identifier===want);
                        process.stdout.write(s?s.attributes.identifier:"");
                      }catch(e){}
                    });' "$PTERO_SERVER_ID")"
