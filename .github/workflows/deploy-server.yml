@@ -65,6 +65,14 @@ jobs:
         working-directory: server
         run: npm ci --no-audit --no-fund
 
+      # node_modules produksi ikut dikirim karena konsol Pterodactyl hanya
+      # meneruskan stdin ke proses aplikasi (bukan shell), sehingga `npm ci`
+      # tidak bisa dijalankan dari jauh. Semua dependensi murni JS: aman
+      # dipakai lintas distro Linux.
+      - name: npm ci --omit=dev (dependensi yang ikut dikirim)
+        working-directory: server
+        run: npm ci --omit=dev --no-audit --no-fund
+
       - name: npm test (server)
         working-directory: server
         env:
@@ -279,6 +287,8 @@ jobs:
             echo "- Server ID: \`${{ secrets.PTERO_SERVER_ID }}\`"
             echo "- Port: **tidak** ditulis ke .env (disuntikkan panel)"
             echo "- Uploads: tidak disentuh"
+            echo "- Metode: satu arsip tar.gz → endpoint \`files/decompress\` (tanpa shell)"
+            echo "- node_modules produksi ikut dikirim (lintas platform, tanpa modul native)"
             if [ -n "${API_BASE_URL:-}" ]; then
               echo "- Health: diperiksa otomatis di langkah sebelumnya"
             else

@@ -4,6 +4,13 @@
 // Application API — key user tidak bisa membuat server, tapi bisa mengelola
 // server yang sudah ada).
 //
+// Catatan API (penting, sering salah):
+//   * Unggah berkas  : GET  /api/client/servers/{id}/files/upload?directory=/  (body multipart)
+//   * Tulis berkas   : POST /api/client/servers/{id}/files/write?file=/x
+//   * Perintah shell : TIDAK ADA di Client API. Satu-satunya jalan adalah
+//                      konsol WebSocket (GET /websocket → event "send command").
+//     POST /command akan dijawab 405; memakai Application API butuh key lain.
+//
 // Kenapa tar.gz dan bukan unggah file satu per satu:
 //   * Client API hanya punya endpoint unggah satu berkas; mengunggah ±40 file
 //     berarti 40 request dan rawan gagal di tengah (server setengah terbarui).
@@ -31,6 +38,8 @@ const REMOTE_DIR = '/'; // root server Pterodactyl = /home/container
 
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
+// --with-deps dipakai CI (node_modules sudah diinstal dengan --omit=dev).
+const INCLUDE_DEPS = args.has('--with-deps') || process.env.DEPLOY_WITH_DEPS === 'true';
 const keepPackage = args.has('--keep-package');
 
 const log = (msg) => console.log(`[deploy] ${msg}`);
@@ -116,7 +125,12 @@ function collectServerFiles(dir = SERVER_DIR, base = '') {
   const entries = [];
   for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
     const rel = path.posix.join(base, item.name);
-    if (item.name === 'node_modules' || item.name === '.env' || item.name === 'uploads') continue;
+    if (item.name === '.env' || item.name === 'uploads') continue;
+    // node_modules SENGAJA dikirim: konsol Pterodactyl hanya meneruskan stdin
+    // ke proses aplikasi, bukan shell, sehingga `npm ci` tidak bisa dijalankan
+    // dari jauh. Semua dependensi produksi murni JavaScript (tidak ada modul
+    // native .node), jadi hasil install di runner Linux dipakai apa adanya.
+    if (item.name === 'node_modules' && !INCLUDE_DEPS) continue;
     if (item.name.endsWith('.log') || item.name === '.DS_Store') continue;
     if (item.isDirectory()) {
       if (rel === 'test' || rel.startsWith('test/')) continue;
@@ -134,12 +148,14 @@ function createPackage({ workDir, env }) {
   fs.rmSync(stage, { recursive: true, force: true });
   fs.mkdirSync(stage, { recursive: true });
 
-  for (const rel of collectServerFiles()) {
+  const files = collectServerFiles();
+  for (const rel of files) {
     const target = path.join(stage, rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(SERVER_DIR, rel), target);
   }
   fs.writeFileSync(path.join(stage, '.env'), buildEnvFile(env), { mode: 0o600 });
+  log(`isi paket: ${files.length} berkas`);
 
   const archive = path.join(workDir, 'miyochat-server.tar.gz');
   execFileSync('tar', ['-czf', archive, '-C', stage, '.'], { stdio: 'inherit' });
@@ -235,8 +251,21 @@ async function uploadFile(panelUrl, apiKey, serverIdentifier, remotePath, buffer
   // Client API: POST /files/upload dengan field "files" + query directory.
   form.append('files', blob, filename);
   const endpoint = `/servers/${serverIdentifier}/files/upload?directory=${encodeURIComponent(remotePath)}`;
-  const result = await api(panelUrl, apiKey, endpoint, { method: 'POST', body: form });
+  // Client API Pterodactyl mengekspos unggahan sebagai GET dengan body
+  // multipart (`api/client/servers/{id}/files/upload`). Menggunakan POST
+  // menghasilkan 405 MethodNotAllowedHttpException.
+  const result = await api(panelUrl, apiKey, endpoint, { method: 'GET', body: form });
   return result;
+}
+
+/** Daftar isi sebuah direktori di server. */
+async function listDirectory(panelUrl, apiKey, serverIdentifier, directory) {
+  const data = await api(
+    panelUrl,
+    apiKey,
+    `/servers/${serverIdentifier}/files/list?directory=${encodeURIComponent(directory)}`
+  );
+  return (data?.data || []).map((item) => item.attributes);
 }
 
 /** Tulis berkas teks (mis. .env) lewat endpoint write. */
@@ -248,34 +277,47 @@ async function writeRemoteFile(panelUrl, apiKey, serverIdentifier, remotePath, c
   });
 }
 
-/** Jalankan perintah di server lalu kembalikan keluaran (poll hingga selesai). */
-async function runCommand(panelUrl, apiKey, serverIdentifier, command) {
-  const started = await api(panelUrl, apiKey, `/servers/${serverIdentifier}/command`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ command })
-  });
-  const identifier = started?.identifier;
-  if (!identifier) return { output: '(tidak ada identifier perintah)' };
-
-  // Poll keluaran; batas waktu total ±3 menit agar CI tidak menggantung.
-  const deadline = Date.now() + 180_000;
-  let output = '';
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    try {
-      const logs = await api(
-        panelUrl,
-        apiKey,
-        `/servers/${serverIdentifier}/command/${identifier}`
-      );
-      output = logs?.output || output;
-      if (logs && logs.finished === true) break;
-    } catch {
-      break;
+/** Buat folder (abaikan bila sudah ada). */
+async function ensureFolder(panelUrl, apiKey, serverIdentifier, root, name) {
+  try {
+    await api(panelUrl, apiKey, `/servers/${serverIdentifier}/files/create-folder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ root, name })
+    });
+  } catch (error) {
+    // Panel membalas error bila folder sudah ada; itu bukan kegagalan.
+    if (!/already exists|sudah ada|exists/i.test(error.message)) {
+      warn(`folder ${name}: ${error.message}`);
     }
   }
-  return { output };
+}
+
+/** Status resource server: running | starting | stopping | offline. */
+async function getState(panelUrl, apiKey, serverIdentifier) {
+  const data = await api(panelUrl, apiKey, `/servers/${serverIdentifier}/resources`);
+  return data?.attributes?.current_state || 'unknown';
+}
+
+/** Tunggu sampai server mencapai status tertentu. */
+async function waitForState(panelUrl, apiKey, serverIdentifier, wanted, { timeoutMs = 90_000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let last = 'unknown';
+  while (Date.now() < deadline) {
+    last = await getState(panelUrl, apiKey, serverIdentifier);
+    if (last === wanted) return last;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+  }
+  throw new Error(`status terakhir "${last}", diharapkan "${wanted}"`);
+}
+
+/** Kirim sinyal power: start | stop | restart | kill. */
+async function setPower(panelUrl, apiKey, serverIdentifier, signal) {
+  return api(panelUrl, apiKey, `/servers/${serverIdentifier}/power`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ signal })
+  });
 }
 
 async function main() {
@@ -324,50 +366,56 @@ async function main() {
   const server = await resolveServer(panelUrl, apiKey, serverId);
   log(`server: ${redact(server.name)} (${server.identifier})`);
 
-  // 1. Pastikan folder uploads tetap ada (jangan pernah menghapus).
+  // 1. Pastikan folder uploads tetap ada dan SERVER BERHENTI dulu.
+  //    Mengganti node_modules saat proses Node masih berjalan bisa membuat
+  //    proses lama memakai berkas yang sedang ditimpa.
   log('memastikan folder uploads ada (tidak dihapus)');
-  await api(panelUrl, apiKey, `/servers/${server.identifier}/files/create-folder`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ root: REMOTE_DIR, name: 'uploads' })
-  }).catch((error) => warn(`folder uploads: ${error.message}`));
+  await ensureFolder(panelUrl, apiKey, server.identifier, REMOTE_DIR, 'uploads');
+
+  if (!args.has('--skip-stop')) {
+    log('menghentikan server sebelum mengganti berkas');
+    await setPower(panelUrl, apiKey, server.identifier, 'stop');
+    await waitForState(panelUrl, apiKey, server.identifier, 'offline', { timeoutMs: 90_000 }).catch((error) =>
+      warn(`server belum offline: ${error.message}`)
+    );
+  }
 
   // 2. Unggah paket ke root server.
   log('mengunggah paket');
   const buffer = fs.readFileSync(archive);
-  await uploadFile(panelUrl, apiKey, server.identifier, REMOTE_DIR, buffer, 'miyochat-deploy.tar.gz');
+  const uploadName = 'miyochat-deploy.tar.gz';
+  await uploadFile(panelUrl, apiKey, server.identifier, REMOTE_DIR, buffer, uploadName);
 
-  // 3. Ekstrak. `-k` tidak dipakai: kode harus terbarui; uploads tidak ada di
-  //    arsip sehingga tidak mungkin tertimpa.
-  log('mengekstrak paket di server');
-  const extract = await runCommand(
-    panelUrl,
-    apiKey,
-    server.identifier,
-    'tar -xzf miyochat-deploy.tar.gz && rm -f miyochat-deploy.tar.gz && echo EXTRACT_OK'
-  );
-  if (!/EXTRACT_OK/.test(extract.output || '')) {
-    warn('keluaran ekstraksi tidak memuat EXTRACT_OK — periksa konsol server');
-  }
-
-  // 4. Pasang dependensi produksi.
-  log('npm ci --omit=dev');
-  const install = await runCommand(
-    panelUrl,
-    apiKey,
-    server.identifier,
-    'npm ci --omit=dev --no-audit --no-fund 2>&1 | tail -20; echo INSTALL_EXIT=$?'
-  );
-  if (install.output) log(`install: ${install.output.split('\n').slice(-5).join(' | ')}`);
-
-  // 5. Restart supaya kode + .env baru dipakai.
-  log('mengirim perintah power restart');
-  await api(panelUrl, apiKey, `/servers/${server.identifier}/power`, {
+  // 3. Ekstrak lewat endpoint decompress Client API — TIDAK butuh shell.
+  log('mengekstrak paket lewat API (decompress)');
+  await api(panelUrl, apiKey, `/servers/${server.identifier}/files/decompress`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ signal: 'restart' })
+    body: JSON.stringify({ root: REMOTE_DIR, file: `/${uploadName}` })
   });
 
+  // 4. Pastikan hasil ekstraksi benar-benar ada sebelum server dinyalakan.
+  const rootFiles = await listDirectory(panelUrl, apiKey, server.identifier, REMOTE_DIR);
+  if (!rootFiles.some((item) => item.name === 'package.json')) {
+    throw new Error(
+      `Ekstraksi selesai tetapi package.json tidak ada di root server. ` +
+        `Isi root: ${rootFiles.map((f) => f.name).join(', ')}`
+    );
+  }
+  log(`root server berisi ${rootFiles.length} entri; kode & node_modules siap`);
+
+  // 5. Hapus arsip agar tidak menumpuk, lalu nyalakan server.
+  await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ root: REMOTE_DIR, files: [uploadName] })
+  }).catch((error) => warn(`hapus arsip: ${error.message}`));
+
+  log('menyalakan server');
+  await setPower(panelUrl, apiKey, server.identifier, 'start');
+  await waitForState(panelUrl, apiKey, server.identifier, 'running', { timeoutMs: 120_000 }).catch((error) =>
+    warn(`server belum running: ${error.message}`)
+  );
   log('deploy selesai');
 }
 
