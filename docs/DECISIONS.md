@@ -593,3 +593,20 @@ peringatan generator di CI, bukan oleh asumsi.
 **Yang TIDAK bisa diuji di sandbox:** `vercel build` — `api.vercel.com` diblokir
 (`connection reset`). Karena itu konfigurasi diverifikasi secara statis
 (lock file ada, script build ada, tujuan rewrite ada, fungsi sintaks valid).
+
+## D34 — Repo privat: cara import ke Vercel yang benar
+
+`docs/SETUP-CHECKLIST.md` langkah 7 masih menyuruh `Root Directory: web` — sudah
+tidak berlaku sejak D33 (satu project dari root). Diperbaiki.
+
+Tambahan yang harus dikatakan terus terang: **repo ini privat**, dan akun Vercel
+Hobby hanya bisa meng-import repo publik. Jadi salah satu dari:
+
+| Pilihan | Konsekuensi |
+|---|---|
+| Vercel Pro | repo tetap privat, import langsung |
+| `vercel deploy` via CLI | repo tetap privat, tidak lewat Git integration |
+| Repo dipublikkan | ⚠️ bertentangan dengan alasan keystore dibuat privat |
+
+**Sikap proyek:** repo **tetap privat** (keputusan pengguna). Deploy Vercel
+dilakukan lewat CLI atau akun Pro, bukan dengan membuka repo.

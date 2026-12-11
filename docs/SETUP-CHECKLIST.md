@@ -182,21 +182,38 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 ---
 
-## 7. Deploy web di Vercel
+## 7. Deploy web di Vercel — halaman login
 
-**Selesai bila:** halaman web terbuka dan menampilkan QR pairing.
+**Selesai bila:** halaman web terbuka dan menampilkan tombol **Masuk dengan Google**.
 
-1. <https://vercel.com/new> → **Import Git Repository** → pilih repo `miyochat`.
-2. **Root Directory**: `web` (penting!).
+> Repo ini **privat**. Vercel gratis (Hobby) hanya bisa meng-import repo **publik**;
+> untuk repo privat Vercel meminta akun Pro, atau repo dibuat publik dulu.
+> Karena repo ini sengaja privat (berisi alur keystore), opsi termudah:
+> **Project → Settings → Git → Disconnect**, lalu unggah ulang lewat
+> `vercel deploy` (CLI) dari komputer Anda. Ini hanya soal *cara meng-import*,
+> bukan mengubah kode.
+
+1. <https://vercel.com/new> → **Import Git Repository** → pilih repo `MiyoChat`.
+2. **Root Directory: biarkan `.` (root repo)** — **JANGAN** `web`.
+   `vercel.json` sudah mengatur build web **dan** fungsi API (`/api/*`).
 3. Framework: Next.js (terdeteksi otomatis).
-4. Environment Variables (Production + Preview):
+4. Environment Variables (Production + Preview) — **hanya yang perlu**:
    ```env
-   NEXT_PUBLIC_API_URL=https://api.domain-anda.com/api
-   NEXT_PUBLIC_WS_URL=wss://api.domain-anda.com/ws
-   NEXT_PUBLIC_SITE_URL=https://<project>.vercel.app
+   MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/miyochat
+   JWT_SECRET=<string acak minimal 32 karakter>
+   CORS_ORIGINS=https://<project>.vercel.app
    ```
-5. **Deploy**.
-6. Kembali ke langkah 6: tambahkan domain Vercel ke `CORS_ORIGINS` server, lalu **Restart**.
+   `NEXT_PUBLIC_API_URL` **tidak perlu diisi** — web otomatis memakai origin
+   sendiri + `/api` (lihat `web/src/lib/config.ts`).
+5. **Deploy**, lalu buka `https://<project>.vercel.app/api/health`.
+   Harus muncul `{"ok":true,...}`. Bila muncul `DB_UNAVAILABLE`, periksa `MONGODB_URI`.
+6. Bila API tetap di VPS terpisah (bukan Vercel), baru isi
+   `NEXT_PUBLIC_API_URL`/`NEXT_PUBLIC_WS_URL` dan tambahkan domain Vercel ke
+   `CORS_ORIGINS` server, lalu **Restart**.
+
+> **Vercel tidak mendukung WebSocket.** Tanpa server WS, chat tetap bisa dipakai
+> lewat fallback REST — hanya tidak realtime. Untuk realtime, jalankan
+> `server/` di VPS (langkah 6) dan isi `NEXT_PUBLIC_WS_URL`.
 
 ---
 
