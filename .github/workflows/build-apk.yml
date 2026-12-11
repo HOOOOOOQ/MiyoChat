@@ -370,13 +370,18 @@ jobs:
       - name: SHA-1 / SHA-256 sertifikat penandatangan APK
         id: cert
         env:
-          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          # JANGAN pakai ekspresi perbandingan secret di env: nilainya tidak
+          # pernah benar-benar dievaluasi (string kosong pun dianggap terisi).
+          # Nilai asli diteruskan apa adanya lalu diperiksa di shell.
+          KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
           # SHA-1 yang terdaftar di Firebase / OAuth Android. Boleh ditimpa
           # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
           EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
           API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
         run: |
           set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
+          echo "keystore tersedia: $HAS_KEYSTORE"
           APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
           echo "apksigner: $APKSIGNER"
@@ -474,9 +479,14 @@ jobs:
 
       - name: Peringatan besar bila memakai debug signing
         env:
-          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          # JANGAN pakai ekspresi perbandingan secret di env: nilainya tidak
+          # pernah benar-benar dievaluasi (string kosong pun dianggap terisi).
+          # Nilai asli diteruskan apa adanya lalu diperiksa di shell.
+          KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
           DEBUG_SHA1: ${{ steps.cert.outputs.sha1 }}
         run: |
+          # Turunkan dari nilai asli, bukan dari ekspresi perbandingan secret.
+          if [ -n "${KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
           # `secrets` tidak boleh dipakai langsung di if: (tidak tersedia saat evaluasi).
           if [ "$HAS_KEYSTORE" != "true" ]; then
             echo "::warning::APK hanya untuk UJI (debug signing). Jalankan workflow Setup Keystore lalu isi secrets."
