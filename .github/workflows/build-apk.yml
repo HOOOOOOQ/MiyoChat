@@ -391,6 +391,18 @@ jobs:
           # Bandingkan dengan SHA-1 terdaftar (case-insensitive, tanpa spasi).
           NORM_SHA1="$(echo "$SHA1" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
           NORM_EXPECTED="$(echo "${EXPECTED_SHA1:-}" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
+          # PENJAGA: bila keystore dikonfigurasi tetapi APK masih bertanda
+          # tangan debug, build harus GAGAL. Sebelumnya APK "release" lolos
+          # dengan CN=Android Debug karena storeFile tidak ditemukan Gradle.
+          if [ "${HAS_KEYSTORE:-false}" = "true" ]; then
+            case "$DN" in
+              *"Android Debug"*)
+                echo "::error::APK ditandatangani DEBUG padahal KEYSTORE_BASE64 ada. Periksa key.properties/storeFile."
+                exit 1
+                ;;
+            esac
+          fi
+
           SHA1_MATCH="tidak-diketahui"
           if [ -n "$NORM_EXPECTED" ]; then
             if [ "$NORM_SHA1" = "$NORM_EXPECTED" ]; then SHA1_MATCH="cocok"; else SHA1_MATCH="BEDA"; fi
