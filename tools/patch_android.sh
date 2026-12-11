@@ -791,7 +791,24 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
     ENTRY_COUNT="$(keytool -list -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
       -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -c 'PrivateKeyEntry')"
     log "entri PrivateKeyEntry: ${ENTRY_COUNT:-?} (diharapkan >=1, alias ${KEY_ALIAS:-miyochat})"
+
   fi
+
+  # -----------------------------------------------------------------------
+  # Validasi password KUNCI, bukan hanya password store.
+  # Sengaja DI LUAR blok keytool: cek ini tidak butuh keytool sama sekali,
+  # jadi tetap berjalan di lingkungan mana pun.
+  # -----------------------------------------------------------------------
+  if [ -n "${KEY_PASSWORD:-}" ] && [ "${KEY_PASSWORD}" != "${KEYSTORE_PASSWORD}" ]; then
+    die "KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD.
+       Keystore PKCS12 hanya punya satu password, jadi penandatanganan akan
+       gagal dengan 'Given final block not properly padded'.
+       Perbaikan: isi secret KEY_PASSWORD dengan nilai yang SAMA PERSIS
+       seperti KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
+       Lihat docs/SECRETS.md bagian 6."
+  fi
+  log "password store dan key konsisten"
+
   # storeFile HARUS absolut.
   # Sebelumnya berisi "miyochat-release.jks", yang oleh Gradle diresolusi
   # terhadap *root project* (mobile/android/), padahal berkasnya ditulis ke

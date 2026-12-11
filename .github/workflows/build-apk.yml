@@ -362,6 +362,26 @@ jobs:
           if [ "$STATUS" -ne 0 ]; then
             echo "::error::flutter build apk gagal (exit $STATUS)"
             grep -nE "rror|FAILURE|What went wrong|Caused by|AAPT|Task .* FAILED" /tmp/build-apk.log | tail -60 || true
+
+            # Terjemahkan kegagalan signing yang pesannya membingungkan menjadi
+            # instruksi yang bisa langsung dikerjakan.
+            if grep -qE "not properly padded|Cannot recover key|Failed to read key" /tmp/build-apk.log; then
+              echo "::error::Keystore tidak bisa dibuka: KEY_PASSWORD hampir pasti BERBEDA dari KEYSTORE_PASSWORD."
+              {
+                echo "## ❌ Penandatanganan gagal: password keystore tidak cocok"
+                echo ""
+                echo '```text'
+                grep -m1 "Failed to read key" /tmp/build-apk.log 2>/dev/null || true
+                echo '```'
+                echo ""
+                echo "Keystore **PKCS12** hanya punya satu password. Gradle mencoba"
+                echo "\`KEY_PASSWORD\`, gagal, lalu berhenti."
+                echo ""
+                echo "**Perbaikan:** isi secret \`KEY_PASSWORD\` dengan nilai yang"
+                echo "**sama persis** seperti \`KEYSTORE_PASSWORD\`, lalu jalankan ulang."
+                echo "Detail: \`docs/SECRETS.md\` bagian 6."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
           ls -lh build/app/outputs/flutter-apk/ 2>/dev/null || true
           exit "$STATUS"
