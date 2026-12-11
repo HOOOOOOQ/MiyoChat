@@ -34,12 +34,36 @@ const dryRun = args.has('--dry-run');
 const keepPackage = args.has('--keep-package');
 
 const log = (msg) => console.log(`[deploy] ${msg}`);
-const warn = (msg) => console.warn(`[deploy][warn] ${msg}`);
+const warn = (msg) => console.warn(`[deploy][warn] ${redact(msg)}`);
 
-// Fungsi mask: GitHub Actions menerjemahkan ::add-mask:: menjadi sensor.
+// ---------------------------------------------------------------------------
+// Penyamaran rahasia.
+//
+// `::add-mask::` HANYA menyensor tampilan log di UI Actions — nilai aslinya
+// tetap tertulis di berkas log. Karena itu setiap nilai rahasia disimpan di
+// daftar di bawah dan dihapus dari teks (redact) SEBELUM ditulis ke berkas
+// mana pun, termasuk ringkasan ci-logs.
+// ---------------------------------------------------------------------------
+const SECRETS = [];
+
 const mask = (value) => {
-  if (value) console.log(`::add-mask::${value}`);
+  if (!value) return;
+  if (!SECRETS.includes(value)) SECRETS.push(value);
+  console.log(`::add-mask::${value}`);
 };
+
+/** Ganti setiap nilai rahasia yang muncul di teks dengan [DISAMARKAN]. */
+const redact = (text) => {
+  let out = String(text ?? '');
+  for (const value of SECRETS) {
+    if (value && value.length >= 4) out = out.split(value).join('[DISAMARKAN]');
+  }
+  // Jaring pengaman: token panel Pterodactyl selalu berawalan ptlc_/ptla_.
+  return out.replace(/\b(ptl[ac]_[A-Za-z0-9]{8,})\b/g, '[DISAMARKAN]');
+};
+
+/** log yang aman ditulis ke berkas/ringkasan. */
+const safeLog = (msg) => console.log(redact(msg));
 
 /**
  * Variabel yang ditulis ke `.env` di server. Urutan mengikuti .env.example.
@@ -164,23 +188,44 @@ async function api(panelUrl, apiKey, endpoint, init = {}) {
   }
 }
 
-/** Ambil UUID server (identitas untuk Client API) dari daftar server akun. */
+/**
+ * Normalisasi PTERO_SERVER_ID. Nilai yang diisi manusia sering berupa URL
+ * panel (mis. https://panel.host/server/c46249c0) atau UUID, bukan angka.
+ * Ambil bagian yang benar-benar mengidentifikasi server.
+ */
+function normalizeServerId(raw) {
+  let value = String(raw || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) {
+    const match = /\/server\/([^/?#]+)/i.exec(value) || /\/servers\/([^/?#]+)/i.exec(value);
+    if (match) value = match[1];
+  }
+  return decodeURIComponent(value.replace(/\/+$/, ''));
+}
+
+/** Ambil identitas server (identifier = short UUID) dari daftar server akun. */
 async function resolveServer(panelUrl, apiKey, serverId) {
+  const wanted = normalizeServerId(serverId);
   const data = await api(panelUrl, apiKey, '/');
   const servers = data?.data || [];
+  // Client API memakai `identifier` (short UUID) di semua endpoint-nya.
   const found = servers.find(
     (item) =>
-      String(item.attributes?.id) === String(serverId) ||
-      item.attributes?.identifier === serverId ||
-      String(item.attributes?.uuid) === String(serverId)
+      item.attributes?.identifier === wanted ||
+      String(item.attributes?.uuid) === wanted ||
+      String(item.attributes?.id) === wanted
   );
   if (!found) {
+    const visible = servers
+      .map((s) => `${s.attributes?.identifier} (${redact(s.attributes?.name)})`)
+      .join(', ');
     throw new Error(
-      `Server ${serverId} tidak terlihat oleh API key ini. ` +
-        `Server yang terlihat: ${servers.map((s) => `${s.attributes?.identifier}(id=${s.attributes?.id})`).join(', ') || '(tidak ada)'}`
+      `Server "${wanted}" tidak terlihat oleh API key ini. Isi PTERO_SERVER_ID dengan ` +
+        `identifier short-UUID (bagian setelah /server/ di URL panel), bukan URL lengkap. ` +
+        `Server yang terlihat: ${visible || '(tidak ada)'}`
     );
   }
-  return { identifier: found.attributes.identifier, id: found.attributes.id, name: found.attributes.name };
+  return { identifier: found.attributes.identifier, name: found.attributes.name };
 }
 
 /** Unggah satu berkas ke direktori server lewat Client API. */
@@ -248,7 +293,18 @@ async function main() {
       throw new Error(`Tidak bisa deploy, variabel ini kosong: ${missing.join(', ')}`);
     }
   }
-  mask(apiKey);
+  // Daftarkan rahasia lebih dulu supaya bisa disamarkan dari log apa pun.
+  for (const key of [
+    'PTERO_API_KEY',
+    'MONGODB_URI',
+    'JWT_SECRET',
+    'GOOGLE_CLIENT_ID',
+    'FIREBASE_SERVICE_ACCOUNT_BASE64',
+    'CORS_ORIGINS',
+    'MEDIA_SIGNING_SECRET'
+  ]) {
+    mask(process.env[key]);
+  }
 
   const workDir = process.env.RUNNER_TEMP || fs.mkdtempSync(path.join('/tmp', 'miyo-deploy-'));
   fs.mkdirSync(workDir, { recursive: true });
@@ -266,7 +322,7 @@ async function main() {
 
   log('mengambil identitas server dari panel');
   const server = await resolveServer(panelUrl, apiKey, serverId);
-  log(`server: ${server.name} (${server.identifier})`);
+  log(`server: ${redact(server.name)} (${server.identifier})`);
 
   // 1. Pastikan folder uploads tetap ada (jangan pernah menghapus).
   log('memastikan folder uploads ada (tidak dihapus)');
@@ -316,6 +372,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`[deploy][error] ${error.message}`);
+  console.error(`[deploy][error] ${redact(error.message)}`);
   process.exit(1);
 });
