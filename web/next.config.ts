@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 // Header keamanan untuk aplikasi web yang memegang access token di memory
@@ -12,6 +13,10 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Repo ini punya dua lockfile (root untuk fungsi API, web/ untuk Next).
+  // Tanpa ini Next menebak workspace root dan bisa salah resolve saat build
+  // di Vercel (root project = root repo).
+  outputFileTracingRoot: path.join(__dirname),
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
