@@ -1,0 +1,8 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48734520401
+
+=== deploy ===
+::add-mask::ptlc_A163xkYOwVigAqvtM4utXmrtJUGTqotnww4dcnE3s0U
+[deploy] menyusun paket server
+[deploy] paket siap: miyochat-server.tar.gz (67 KB)
+[deploy] mengambil identitas server dari panel
+[deploy][error] Server https://domayer.notmemc.my.id/server/c46249c0 tidak terlihat oleh API key ini. Server yang terlihat: 68189d64(id=undefined), 521f6767(id=undefined), c46249c0(id=undefined)
