@@ -1,0 +1,20 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48817561973
+status_keluar: 1
+
+
+Server   : MiyoChat
+Identifier: c46249c0
+Status   : (tidak dilaporkan)
+Allocation: 0.0.0.0:25586
+
+[allocation] Belum ada domain HTTPS yang bisa diuji.
+[allocation] 
+[allocation] Artinya API_BASE_URL / WS_BASE_URL BELUM boleh diisi:
+[allocation] APK release menolak http:// dan ws://, jadi aplikasi tidak akan
+[allocation] bisa login walau APK dibangun.
+[allocation] 
+[allocation] Pilihan (pilih satu, lalu jalankan ulang dengan --https-host=DOMAIN):
+[allocation]   a) Cloudflare Tunnel  — gratis, tanpa buka port, TLS otomatis
+[allocation]   b) Domain + reverse proxy (Caddy/Nginx) dengan sertifikat Let's Encrypt
+
+HASIL: HTTPS belum tersedia.
