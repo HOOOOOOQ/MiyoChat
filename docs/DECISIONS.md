@@ -558,3 +558,38 @@ ter-build, aplikasi Flutter lolos analisis + tes + benar-benar menghasilkan APK.
 Lihat D30 poin 7. Dicatat terpisah karena ini contoh **perbaikan yang salah**
 (menambah `dark:` alih-alih membuang resource yatim) dan dibuktikan salah oleh
 peringatan generator di CI, bukan oleh asumsi.
+
+## D33 — Deploy Vercel: web + API satu domain, tanpa Environment Variable tambahan
+
+**Masalah:** `docs/DEPLOYMENT.md` versi lama menyuruh menaruh web di Vercel dengan
+`Root Directory: web` dan mengisi `NEXT_PUBLIC_API_URL` ke domain lain. Dua akibat:
+
+1. API harus di-deploy terpisah (VPS) — pengguna harus punya dua layanan.
+2. `config.ts` jatuh ke fallback `http://localhost:3000/api`. Di browser pengguna
+   **localhost bukan server**, jadi aplikasi langsung rusak setelah deploy.
+
+**Keputusan:** satu project Vercel dari **root repo**.
+
+- `vercel.json`: build `web`, output `web/.next`, `/api/*` → `api/index.js`.
+- `api/index.js`: Express yang sudah ada dipakai apa adanya, dengan **cache koneksi
+  Mongoose** di scope modul (koneksi dibuka sekali per instance, bukan per request).
+- `web/src/lib/config.ts`: fallback memakai **origin sendiri** (`location.origin`),
+  bukan localhost. `NEXT_PUBLIC_API_URL` jadi opsional.
+- `package.json` di root memuat dependensi server agar fungsi bisa di-resolve
+  (versinya **disamakan** dengan `server/package.json`).
+
+**Batasan yang didokumentasikan (bukan disembunyikan):**
+
+| Batasan | Akibat |
+|---|---|
+| Vercel Functions tidak mendukung WebSocket | chat jalan via fallback REST; tidak realtime, tanpa indikator mengetik |
+| Filesystem read-only | unggahan media tidak persisten → butuh object storage |
+| Durasi fungsi 30 s | unggahan besar bisa terputus |
+
+**Yang diuji lokal:** `api/index.js` diimpor → handler valid; tanpa DB → **503
+`DB_UNAVAILABLE`** dengan pesan jelas (bukan crash); dengan `readyState` diset →
+`GET /api/health` **200** `{"ok":true,...}`. `tsc --noEmit` + `next build` PASS.
+
+**Yang TIDAK bisa diuji di sandbox:** `vercel build` — `api.vercel.com` diblokir
+(`connection reset`). Karena itu konfigurasi diverifikasi secara statis
+(lock file ada, script build ada, tujuan rewrite ada, fungsi sintaks valid).

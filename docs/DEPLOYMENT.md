@@ -66,20 +66,42 @@ Folder dibuat otomatis, file disimpan mode `0600`, dan nama file acak. **Jangan*
 Backup: sertakan `UPLOAD_DIR` + database MongoDB. Ciphertext yang ter-backup tidak bisa dibaca
 tanpa kunci perangkat (lihat `E2EE.md`).
 
-## Web di Vercel
+## Web + API di Vercel (satu project, satu domain)
 
-1. Import repo, **Root Directory: `web`**, framework Next.js.
-2. Environment (Production + Preview):
+Repo sudah menyertakan `vercel.json` di **root** dan fungsi `api/index.js`, jadi web
+**dan** API bisa jalan di satu domain tanpa Environment Variable sama sekali
+(kecuali `MONGODB_URI`).
 
-   ```env
-   NEXT_PUBLIC_API_URL=https://api.contoh.com/api
-   NEXT_PUBLIC_WS_URL=wss://api.contoh.com/ws
-   NEXT_PUBLIC_SITE_URL=https://miyochat.vercel.app
-   ```
+1. Vercel → **Add New → Project** → import repo ini.
+2. **Root Directory: `.` (root repo)** — JANGAN `web`. `vercel.json` sudah mengatur:
+   - install: `npm ci --prefix web && npm ci --prefix server`
+   - build: `npm run build --prefix web`, output `web/.next`
+   - `/api/*` diteruskan ke `api/index.js`
+3. **Environment Variables** (Production + Preview):
 
-3. Deploy. Tambahkan domain Vercel ke `CORS_ORIGINS` server lalu restart.
-4. Aset brand (`web/public/*.png`, `favicon.ico`) sudah di-commit sehingga Vercel tidak perlu
-   menjalankan `build_assets.sh`.
+   | Nama | Wajib | Isi |
+   |---|---|---|
+   | `MONGODB_URI` | ✅ | `mongodb+srv://user:pass@cluster/...` (Atlas) |
+   | `JWT_SECRET` | ✅ | string acak ≥32 karakter |
+   | `CORS_ORIGINS` | ✅ | `https://<project>.vercel.app` |
+   | `NEXT_PUBLIC_SITE_URL` | opsional | `https://<project>.vercel.app` |
+   | `NEXT_PUBLIC_API_URL` | **tidak perlu** | web otomatis memakai origin sendiri + `/api` |
+   | `GOOGLE_CLIENT_ID`, `FCM_*` | opsional | lihat `docs/SECRETS.md` |
+   | `UPLOAD_DIR` | ⚠️ | Vercel **read-only**; unggahan hilang antar-invocation. Pakai object storage untuk produksi |
+
+4. Deploy. Cek `https://<project>.vercel.app/api/health` → `{"ok":true,...}`.
+
+**Batasan Vercel yang harus diketahui (jujur):**
+
+- **WebSocket tidak didukung** Vercel Functions. Server `ws` hanya jalan di VPS
+  (lihat bagian Pterodactyl di atas). Tanpa WS, aplikasi tetap berfungsi lewat
+  fallback REST yang sudah ada di `chat_controller.dart` dan `web/lib/store.tsx`
+  (pesan terkirim, tetapi tidak realtime dan tanpa indikator "sedang mengetik").
+- **Filesystem read-only**: `multer` ke `UPLOAD_DIR` lokal tidak persisten.
+- Function dibatasi durasi (`maxDuration: 30` di `vercel.json`).
+
+Aset brand (`web/public/*.png`, `favicon.ico`) sudah di-commit sehingga Vercel tidak
+perlu menjalankan `build_assets.sh`.
 
 ## MongoDB
 
