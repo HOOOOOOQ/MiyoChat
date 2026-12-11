@@ -70,6 +70,48 @@ def strip_strings_and_comments(src: str) -> str:
     return "".join(out)
 
 
+# --------------------------------------------------------------------------
+# Deteksi "Undefined name": kelas milik proyek yang dipakai tanpa diimpor.
+# Bug nyata yang lolos ke CI: MiyoThemeCatalog dipakai di username_screen.dart
+# tanpa import → `flutter analyze` gagal. Pemeriksa statis ini sekarang
+# menangkapnya lebih awal (tanpa perlu SDK Flutter).
+# --------------------------------------------------------------------------
+
+# Kelas Flutter/package yang sering muncul; jangan dianggap simbol proyek.
+FLUTTER_SYMBOLS = {
+    "StatelessWidget", "StatefulWidget", "State", "Widget", "BuildContext",
+    "Color", "Colors", "TextStyle", "ThemeData", "Theme", "MaterialApp",
+    "ChangeNotifier", "ChangeNotifierProvider", "Provider", "Consumer",
+    "CustomPainter", "CustomPaint", "Canvas", "Paint", "Size", "Offset",
+    "Future", "Stream", "List", "Map", "Set", "String", "int", "double",
+}
+
+SYMBOLS = {}
+
+
+def load_symbols(lib: pathlib.Path) -> None:
+    """Isi SYMBOLS: nama kelas proyek → file pendefinisinya."""
+    for path in sorted(lib.rglob("*.dart")):
+        text = path.read_text()
+        for name in re.findall(r"^(?:abstract |sealed |final )?class (\w+)", text, re.M):
+            if name in FLUTTER_SYMBOLS:
+                continue
+            SYMBOLS.setdefault(name, path)
+
+
+def direct_imports(path: pathlib.Path, lib: pathlib.Path) -> set:
+    """File .dart yang diimpor langsung oleh [path]."""
+    found = set()
+    for target in re.findall(r"^import '([^']+)';", path.read_text(), re.M):
+        if target.startswith("package:miyochat/"):
+            found.add((lib / target[len("package:miyochat/"):]).resolve())
+        elif target.startswith("dart:") or target.startswith("package:"):
+            continue
+        else:
+            found.add((path.parent / target).resolve())
+    return found
+
+
 def main() -> int:
     mobile = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "mobile")
     lib = mobile / "lib"
@@ -90,6 +132,8 @@ def main() -> int:
     provided |= set(
         re.findall(r"Provider\(\s*create:\s*\([^)]*\)\s*=>\s*(\w+)\(", main_src)
     )
+
+    load_symbols(lib)
 
     for path in files:
         raw = path.read_text()
@@ -123,6 +167,22 @@ def main() -> int:
         for wanted in re.findall(r"context\.(?:read|watch|select)<(\w+)>", code):
             if wanted not in provided:
                 problems.append(f"{rel}: {wanted} tidak disediakan di main.dart")
+
+        # 5b. kelas proyek dipakai tanpa impor (penyebab "Undefined name").
+        # PENTING: hanya impor LANGSUNG yang dihitung. Import bersifat
+        # transitif-tidak: file yang mengimpor theme_controller.dart belum
+        # tentu melihat MiyoThemeCatalog. (Versi transitif sebelumnya justru
+        # menyembunyikan bug nyata di username_screen.dart.)
+        visible = set(re.findall(r"\b(\w+)\b", code)) & set(SYMBOLS)
+        reachable = direct_imports(path, lib)
+        for symbol in sorted(visible):
+            owner = SYMBOLS[symbol].resolve()
+            if owner == path.resolve():
+                continue
+            if owner not in reachable:
+                problems.append(
+                    f"{rel}: kelas '{symbol}' dipakai tanpa import {SYMBOLS[symbol].name}"
+                )
 
         # 6. kurung seimbang
         for opening, closing, label in (("{", "}", "kurung kurawal"),

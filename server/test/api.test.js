@@ -52,7 +52,14 @@ test('POST /api/auth/google membuat user + perangkat + refresh token', async (t)
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.ok(res.body.accessToken);
   assert.ok(res.body.refreshToken);
-  assert.equal(res.body.needsUsername, false);
+  // Klien di sini TIDAK mengirim username, jadi server wajib meminta user
+  // memilih username (app punya UsernameScreen). Nilai `false` justru salah:
+  // alur /auth/username tidak akan pernah dijalankan.
+  assert.equal(
+    res.body.needsUsername,
+    true,
+    `needsUsername seharusnya true untuk user baru; user=${JSON.stringify(res.body.user)}`,
+  );
   assert.equal(res.body.e2ee.deviceId.length, 24);
 });
 
@@ -273,9 +280,21 @@ test('kunci E2EE: registrasi per perangkat dan daftar kunci peserta', async (t) 
 
 test('username: validasi format dan duplikat', async (t) => {
   if (!ready) return t.skip('MongoDB tidak tersedia');
-  const alice = await createUserWithDevice({ username: 'mia', email: 'mia@example.com' });
-  const dup = await request(app).post('/api/auth/username').set(auth(alice.accessToken)).send({ username: 'mia' });
+  // 'mia' sudah dipakai alice.
+  await createUserWithDevice({ username: 'mia', email: 'mia@example.com' });
+
+  // Uji duplikat HARUS dari user lain yang belum punya username. Sebelumnya
+  // memakai alice sendiri — server mengembalikan 200 karena username sama
+  // dengan miliknya sendiri (bukan duplikat), lalu tes gagal tanpa alasan jelas.
+  const bob = await createUserWithDevice({ username: 'bobby', email: 'bob@example.com' });
+  const dup = await request(app).post('/api/auth/username').set(auth(bob.accessToken)).send({ username: 'mia' });
   assert.equal(dup.status, 409);
-  const invalid = await request(app).post('/api/auth/username').set(auth(alice.accessToken)).send({ username: 'x' });
+
+  // Alur ambil username pertama kali → 200.
+  const bob2 = await createUserWithDevice({ username: 'bob2', email: 'bob2@example.com' });
+  const first = await request(app).post('/api/auth/username').set(auth(bob2.accessToken)).send({ username: 'miyo_baru' });
+  assert.equal(first.status, 200);
+
+  const invalid = await request(app).post('/api/auth/username').set(auth(bob.accessToken)).send({ username: 'x' });
   assert.equal(invalid.status, 400);
 });

@@ -157,6 +157,9 @@ class MessageMedia {
   final int? size;
   final String? keyBase64;
   final String? ivBase64;
+  /// Tag autentikasi AES-GCM file (dibutuhkan agar dekripsi bisa memverifikasi
+  /// integritas; web & Flutter sepakat memakai nama kunci `msgMacB64`).
+  final String? macBase64;
 
   const MessageMedia({
     required this.url,
@@ -165,6 +168,7 @@ class MessageMedia {
     this.size,
     this.keyBase64,
     this.ivBase64,
+    this.macBase64,
   });
 
   factory MessageMedia.fromJson(Map<String, dynamic> json) => MessageMedia(
@@ -174,6 +178,7 @@ class MessageMedia {
         size: (json['size'] as num?)?.toInt(),
         keyBase64: json['keyB64'] as String?,
         ivBase64: json['ivB64'] as String?,
+        macBase64: json['msgMacB64'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -183,6 +188,7 @@ class MessageMedia {
         if (size != null) 'size': size,
         if (keyBase64 != null) 'keyB64': keyBase64,
         if (ivBase64 != null) 'ivB64': ivBase64,
+        if (macBase64 != null) 'msgMacB64': macBase64,
       };
 
   bool get isImage => (mime ?? '').startsWith('image/');

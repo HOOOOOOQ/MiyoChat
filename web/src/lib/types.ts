@@ -36,6 +36,7 @@ export type Message = {
     size?: number;
     keyB64?: string;
     ivB64?: string;
+    msgMacB64?: string;
   };
 };
 

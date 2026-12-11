@@ -1,19 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat adaptive icon background">
-  <title>MiyoChat — background</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat adaptive icon background">
+  <title>MiyoChat — adaptive icon background</title>
+  <!-- Lapisan BELAKANG ikon adaptif Android. Harus tanpa mark: mark ada di
+       logo-foreground.svg. Gradien & sapuan kaca disamakan dengan tile
+       logo-icon.svg supaya hasil komposit identik dengan ikon utama. -->
   <defs>
-    <linearGradient id="bg-grad" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF9EC4"/>
-      <stop offset="0.48" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <linearGradient id="ab-bg" x1="150" y1="60" x2="900" y2="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B44FF8"/>
+      <stop offset="0.14" stop-color="#8B37F0"/>
+      <stop offset="0.34" stop-color="#5626DC"/>
+      <stop offset="0.52" stop-color="#2A33D4"/>
+      <stop offset="0.70" stop-color="#1650E2"/>
+      <stop offset="0.86" stop-color="#1281F2"/>
+      <stop offset="1" stop-color="#4FBEFF"/>
     </linearGradient>
-    <radialGradient id="bg-glow" cx="0" cy="0" r="1" gradientTransform="translate(310 220) rotate(45) scale(780)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
-      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="ab-sheen" x1="140" y1="80" x2="920" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="0.32" stop-color="#FFFFFF" stop-opacity="0.02"/>
+      <stop offset="0.72" stop-color="#0A1C74" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.06"/>
+    </linearGradient>
   </defs>
-  <rect width="1024" height="1024" fill="url(#bg-grad)"/>
-  <rect width="1024" height="1024" fill="url(#bg-glow)"/>
-  <circle cx="890" cy="170" r="58" fill="#FFFFFF" opacity="0.12"/>
-  <circle cx="140" cy="820" r="86" fill="#FFFFFF" opacity="0.08"/>
+  <rect width="1024" height="1024" fill="url(#ab-bg)"/>
+  <path d="M 0 520 L 520 0 L 1024 0 L 1024 200 L 200 1024 L 0 1024 Z" fill="url(#ab-sheen)"/>
+  <ellipse cx="190" cy="160" rx="330" ry="240" fill="#FFFFFF" opacity="0.13" transform="rotate(-26 190 160)"/>
+  <ellipse cx="900" cy="900" rx="300" ry="230" fill="#8FDCFF" opacity="0.22" transform="rotate(-26 900 900)"/>
 </svg>

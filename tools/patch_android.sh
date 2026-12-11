@@ -33,7 +33,14 @@ die()  { printf '\033[1;31m[android][err]\033[0m %s\n' "$*" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || die "python3 wajib ada"
 
 APP_ID="com.miyochat.app"
-MIN_SDK="23"
+MIN_SDK="${MIN_SDK:-23}"
+# compileSdk/targetSdk: kamera (mobile_scanner 6.x → androidx.camera) butuh 35.
+COMPILE_SDK="${COMPILE_SDK:-36}"
+TARGET_SDK="${TARGET_SDK:-36}"
+# NDK: plugin (mobile_scanner, flutter_secure_storage, dll.) minta 27.x;
+# memakai versi tertinggi aman karena NDK bersifat backward compatible.
+# Kosongkan (NDK_VERSION="") untuk memakai ndkVersion bawaan Flutter.
+NDK_VERSION="${NDK_VERSION-27.0.12077973}"
 MARKER="miyochat-patch"
 
 log "mematch: $ANDROID_DIR"
@@ -44,10 +51,10 @@ log "mematch: $ANDROID_DIR"
 patch_gradle() {
   local file="$1"
   [ -f "$file" ] || return 0
-  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" <<'PY'
-import os, sys, re, pathlib
+  python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" "$COMPILE_SDK" "$TARGET_SDK" "$NDK_VERSION" <<'PY'
+import sys, re, pathlib
 
-path, app_id, min_sdk, marker, app_dir = sys.argv[1:6]
+path, app_id, min_sdk, marker, app_dir, compile_sdk, target_sdk, ndk_version = sys.argv[1:9]
 p = pathlib.Path(path)
 src = p.read_text()
 kts = path.endswith('.kts')
@@ -56,11 +63,72 @@ has_google_services = pathlib.Path(app_dir, 'google-services.json').exists()
 # Hapus blok lama (idempoten) agar konfigurasi selalu mengikuti env terbaru.
 src = re.sub(rf"\n// >>> {marker}.*?// <<< {marker}\n", "\n", src, flags=re.S)
 
-if kts:
-    block = f"""
+# ---------------------------------------------------------------------------
+# SDK diubah PER BARIS di blok `android { }` asli — bukan dengan menambah blok
+# `android { }` kedua (dua blok saling menimpa defaultConfig/buildTypes).
+# Dua gaya template didukung:
+#   lama : compileSdkVersion flutter.compileSdkVersion
+#   baru : compileSdk = flutter.compileSdkVersion   (juga di Groovy modern)
+# ---------------------------------------------------------------------------
+SDK_TARGETS = [
+    (("compileSdkVersion", "compileSdk"), str(compile_sdk)),
+    (("targetSdkVersion", "targetSdk"), str(target_sdk)),
+    (("minSdkVersion", "minSdk"), str(min_sdk)),
+]
+
+lines = src.split("\n")
+changed = {}
+
+
+def rewrite_sdk_lines(lines):
+    out = []
+    for line in lines:
+        stripped = line.strip()
+        indent = line[: len(line) - len(line.lstrip())]
+        replaced = False
+        for keys, value in SDK_TARGETS:
+            for key in keys:
+                # Hanya baris yang DIAWALI nama kunci (mis. `compileSdk = ...`).
+                if re.match(rf"^{key}\b\s*(=|\s)\s*[^\n]*$", stripped):
+                    out.append(f"{indent}{key} = {value}" if kts else f"{indent}{key} {value}")
+                    changed[key] = changed.get(key, 0) + 1
+                    replaced = True
+                    break
+            if replaced:
+                break
+        if not replaced:
+            out.append(line)
+    return out
+
+
+src = "\n".join(rewrite_sdk_lines(lines))
+
+# ndkVersion: samakan dengan permintaan plugin (bila NDK_VERSION diisi).
+if ndk_version:
+    src = re.sub(
+        r"(?m)^(\s*)ndkVersion\s*=?\s*[^\n]+",
+        lambda m: f'{m.group(1)}ndkVersion = "{ndk_version}"' if kts
+        else f'{m.group(1)}ndkVersion "{ndk_version}"',
+        src,
+        count=1,
+    )
+
+# applicationId: juga hanya pada baris yang diawali applicationId.
+src = re.sub(
+    r'(?m)^(\s*)applicationId\s*(=|)\s*"[^"]*"',
+    (lambda m: f'{m.group(1)}applicationId = "{app_id}"') if kts
+    else (lambda m: f'{m.group(1)}applicationId "{app_id}"'),
+    src,
+    count=1,
+)
+
+# ---------------------------------------------------------------------------
+# Signing: hanya ditambahkan bila blok signingConfigs belum ada.
+# ---------------------------------------------------------------------------
+if "signingConfigs" not in src:
+    if kts:
+        block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
-// Import harus berada di awal file Gradle; bila baris ini muncul di tengah,
-// tools/patch_android.sh akan memindahkannya otomatis.
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -71,13 +139,9 @@ if (miyoKeyFile.exists()) {{
 }}
 
 android {{
-    defaultConfig {{
-        applicationId = "{app_id}"
-        minSdk = {min_sdk}
-    }}
     signingConfigs {{
-        // always() + guard: bila key.properties tidak ada, release tetap
-        // bisa dibangun (Flutter memakai debug signing sebagai fallback).
+        // Guard: bila key.properties tidak ada, build tetap memakai debug
+        // signing (APK terbentuk, hanya belum siap rilis).
         create("release") {{
             if (miyoKeyFile.exists()) {{
                 keyAlias = miyoKeyProps["keyAlias"] as String
@@ -97,11 +161,12 @@ android {{
         }}
     }}
 }}
+// <<< {marker}
 """
-    if has_google_services:
-        block += 'apply(plugin = "com.google.gms.google-services")\n'
-else:
-    block = f"""
+        if has_google_services:
+            block += 'apply(plugin = "com.google.gms.google-services")\n'
+    else:
+        block = f"""
 // >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
 def miyoKeyFile = rootProject.file("key.properties")
 def miyoKeyProps = new Properties()
@@ -110,13 +175,7 @@ if (miyoKeyFile.exists()) {{
 }}
 
 android {{
-    defaultConfig {{
-        applicationId "{app_id}"
-        minSdkVersion {min_sdk}
-    }}
     signingConfigs {{
-        // always(): blok signging selalu ada; guard melindungi saat key.properties
-        // belum diisi sehingga build debug-only tetap berjalan.
         create("release") {{
             if (miyoKeyFile.exists()) {{
                 keyAlias miyoKeyProps["keyAlias"]
@@ -128,8 +187,6 @@ android {{
     }}
     buildTypes {{
         release {{
-            // Gunakan kunci release bila tersedia; jika tidak, biarkan Gradle
-            // memakai default (workflow akan memberi peringatan + SHA-1 debug).
             if (miyoKeyFile.exists()) {{
                 signingConfig signingConfigs.release
             }}
@@ -138,13 +195,14 @@ android {{
         }}
     }}
 }}
+// <<< {marker}
 """
-    if has_google_services:
-        block += "apply plugin: 'com.google.gms.google-services'\n"
+        if has_google_services:
+            block += 'apply plugin: "com.google.gms.google-services"\n'
+    src = src.rstrip() + "\n" + block
 
-block += f"// <<< {marker}\n"
-p.write_text(src.rstrip() + "\n" + block)
-print(f"patched {path}")
+p.write_text(src)
+print(f"patched {path} (sdk diganti: {changed or 'TIDAK ADA — periksa template'})")
 PY
 }
 
@@ -269,6 +327,113 @@ for line in imports:
 p.write_text("\n".join(unique + [""] + rest).lstrip("\n") + "\n")
 PY
 }
+
+# -----------------------------------------------------------------------------
+# Versi Kotlin & Gradle plugin.
+# `mobile_scanner` 6.x dikompilasi dengan Kotlin 2.1, sehingga compiler 1.8
+# bawaan template `flutter create` gagal dengan:
+#   "Class 'kotlin.Unit' was compiled with an incompatible version of Kotlin.
+#    The actual metadata version is 2.1.0, but the compiler version 1.8.0 ..."
+# Template modern memakai plugins DSL di settings.gradle(.kts) → di situlah
+# versi plugin ditentukan. Bisa ditimpa lewat env KOTLIN_VERSION / AGP_VERSION.
+# -----------------------------------------------------------------------------
+KOTLIN_VERSION="${KOTLIN_VERSION:-2.1.0}"   # mobile_scanner 6.x butuh ≥2.1
+AGP_VERSION="${AGP_VERSION:-8.7.3}"   # cocok dengan Gradle wrapper Flutter stable
+
+patch_kotlin_version() {
+  python3 - "$ANDROID_DIR" "$KOTLIN_VERSION" "$AGP_VERSION" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+android_dir = pathlib.Path(sys.argv[1])
+kotlin_version, agp_version = sys.argv[2], sys.argv[3]
+
+KOTLIN_IDS = ("org.jetbrains.kotlin.android", "org.jetbrains.kotlin.kapt")
+
+# 1) settings.gradle(.kts): plugins { id("...") version "x" }
+for name in ("settings.gradle.kts", "settings.gradle"):
+    path = android_dir / name
+    if not path.exists():
+        continue
+    src = path.read_text()
+    for plugin_id in KOTLIN_IDS:
+        pattern = (
+            r'(id\s*\(?\s*["\']' + re.escape(plugin_id)
+            + r'["\']\s*\)?\s*version\s*["\'])[^"\']+(["\'])'
+        )
+        src = re.sub(pattern, r'\g<1>' + kotlin_version + r'\g<2>', src)
+    agp_pattern = (
+        r'(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?'
+        r'\s*version\s*["\'])[^"\']+(["\'])'
+    )
+    src = re.sub(agp_pattern, r'\g<1>' + agp_version + r'\g<2>', src)
+    path.write_text(src)
+
+# 2) build.gradle(.kts) di root android/: ext.kotlin_version
+for name in ("build.gradle.kts", "build.gradle"):
+    path = android_dir / name
+    if not path.exists():
+        continue
+    src = path.read_text()
+    new_src, count = re.subn(
+        r"(ext\.kotlin_version\s*=\s*['\"])[^'\"]+(['\"])",
+        r'\g<1>' + kotlin_version + r'\g<2>',
+        src,
+    )
+    if count == 0 and "buildscript {" in new_src:
+        idx = new_src.find("buildscript {")
+        end = new_src.find("\n}", idx)
+        if end != -1:
+            insert = '\n\next.kotlin_version = "%s"' % kotlin_version
+            new_src = new_src[: end + 2] + insert + new_src[end + 2 :]
+    path.write_text(new_src)
+
+print("Kotlin %s, AGP %s" % (kotlin_version, agp_version))
+PYEOF
+}
+
+patch_kotlin_version
+
+# -----------------------------------------------------------------------------
+# Versi Gradle wrapper.
+# AGP 8.7.x menuntut Gradle >= 8.9, sedangkan template `flutter create` memakai
+# 8.3 → build berhenti dengan "Minimum supported Gradle version is 8.9".
+# Naikkan distributionUrl di gradle/wrapper/gradle-wrapper.properties.
+# Bisa ditimpa lewat env GRADLE_VERSION.
+# -----------------------------------------------------------------------------
+GRADLE_VERSION="${GRADLE_VERSION:-8.9}"
+
+patch_gradle_wrapper() {
+  local props="$ANDROID_DIR/gradle/wrapper/gradle-wrapper.properties"
+  if [ ! -f "$props" ]; then
+    echo "[android] gradle-wrapper.properties tidak ada — dilewati"
+    return 0
+  fi
+  python3 - "$props" "$GRADLE_VERSION" <<'PYEOF'
+import re
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    src = handle.read()
+
+# distributionUrl=https\://services.gradle.org/distributions/gradle-8.3-all.zip
+new_src, count = re.subn(
+    r"(distributionUrl=.*?gradle-)[0-9][^\\]*?(-(?:all|bin)\.zip)",
+    r"\g<1>" + version + r"\g<2>",
+    src,
+)
+if count == 0:
+    print("[android] distributionUrl tidak dikenali — periksa manual")
+else:
+    print(f"[android] Gradle wrapper → {version}")
+with open(path, "w", encoding="utf-8") as handle:
+    handle.write(new_src)
+PYEOF
+}
+
+patch_gradle_wrapper
 
 if [ -f "$APP_DIR/build.gradle.kts" ]; then
   patch_gradle "$APP_DIR/build.gradle.kts"

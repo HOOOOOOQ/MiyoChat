@@ -1,59 +1,159 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500" role="img" aria-label="MiyoChat feature graphic">
-  <title>MiyoChat — banner 1024x500</title>
+  <title>MiyoChat — banner 1024x500 (glassmorphism)</title>
+  <!-- Banner Play Store. Mark diambil dari logo-icon.svg (gelembung + dua
+       mata). Latar: ungu → biru tua dengan pita kaca mengalir.
+       Teks putih dengan halo gelap supaya tetap >= 4.5:1 di seluruh gradien
+       (lihat tools/check-brand-contrast.py). -->
   <defs>
     <linearGradient id="bn-bg" x1="0" y1="0" x2="1024" y2="500" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFB3D1"/>
-      <stop offset="0.42" stop-color="#9F6BFF"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+      <stop offset="0" stop-color="#7B12C8"/>
+      <stop offset="0.22" stop-color="#4A0FA8"/>
+      <stop offset="0.48" stop-color="#121A78"/>
+      <stop offset="0.74" stop-color="#0B2C9E"/>
+      <stop offset="1" stop-color="#1560D8"/>
     </linearGradient>
-    <linearGradient id="bn-mark" x1="120" y1="196" x2="252" y2="272" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#EC4899"/>
-      <stop offset="0.55" stop-color="#8B5CF6"/>
-      <stop offset="1" stop-color="#3B82F6"/>
+    <!-- Pita kaca: putih transparan di tepi, gelap di tengah -->
+    <!-- Pita sengaja REDUP. Uji piksel membuktikan pita terang membuat teks
+         putih hanya 1.7-2.2:1. Pita hanya dekoratif di tepi, bukan di area teks. -->
+    <linearGradient id="bn-ribbon" x1="0" y1="0" x2="1024" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#E879FF" stop-opacity="0.30"/>
+      <stop offset="0.35" stop-color="#8B5CF6" stop-opacity="0.10"/>
+      <stop offset="0.70" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#A5F3FC" stop-opacity="0.26"/>
     </linearGradient>
-    <linearGradient id="bn-text" x1="300" y1="170" x2="820" y2="290" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3B1F5E"/>
-      <stop offset="1" stop-color="#1E2A78"/>
-    </linearGradient>
-    <radialGradient id="bn-glow" cx="0" cy="0" r="1" gradientTransform="translate(210 120) rotate(40) scale(760)" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"/>
-      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.06"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    <!-- Panel gelap di area teks: menjamin kontras deterministik.
+         Bentuknya ellipse (bukan rect) supaya tidak terlihat seperti kotak. -->
+    <radialGradient id="bn-panel" cx="0" cy="0" r="1"
+                    gradientTransform="translate(720 245) scale(420 330)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#090722" stop-opacity="0.90"/>
+      <stop offset="0.50" stop-color="#090722" stop-opacity="0.86"/>
+      <stop offset="0.80" stop-color="#090722" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#090722" stop-opacity="0"/>
     </radialGradient>
-    <filter id="bn-shadow" x="-25%" y="-25%" width="150%" height="160%">
-      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#241242" flood-opacity="0.28"/>
+    <linearGradient id="bn-bubble" x1="220" y1="280" x2="800" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7E2DEE"/>
+      <stop offset="0.26" stop-color="#4226D6"/>
+      <stop offset="0.54" stop-color="#1B31BF"/>
+      <stop offset="0.80" stop-color="#1450DC"/>
+      <stop offset="1" stop-color="#2E96FF"/>
+    </linearGradient>
+    <linearGradient id="bn-rim" x1="512" y1="256" x2="512" y2="772" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="0.48" stop-color="#D6E7FF" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#8CC8FF" stop-opacity="0.72"/>
+    </linearGradient>
+    <radialGradient id="bn-eye" cx="0" cy="0" r="1" gradientTransform="translate(418 482) scale(90)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.42" stop-color="#E2DCFE"/>
+      <stop offset="1" stop-color="#A3B6F4"/>
+    </radialGradient>
+    <!-- Halo gelap di belakang teks: menjamin kontras di atas pita terang -->
+    <radialGradient id="bn-halo" cx="0" cy="0" r="1" gradientTransform="translate(700 250) scale(430 240)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0B0A3A" stop-opacity="0.86"/>
+      <stop offset="0.55" stop-color="#0B0A3A" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#0B0A3A" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="bn-blur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="9"/>
     </filter>
+    <filter id="bn-soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="bn-tile-shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0A0330" flood-opacity="0.55"/>
+    </filter>
+    <clipPath id="bn-bubble-clip">
+      <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"/>
+    </clipPath>
   </defs>
 
+  <!-- ============================= Latar ============================= -->
   <rect width="1024" height="500" fill="url(#bn-bg)"/>
-  <rect width="1024" height="500" fill="url(#bn-glow)"/>
 
-  <!-- dekorasi gelembung -->
-  <g opacity="0.20" fill="#FFFFFF">
-    <circle cx="920" cy="86" r="58"/>
-    <circle cx="976" cy="196" r="26"/>
-    <circle cx="860" cy="452" r="76"/>
-    <circle cx="96" cy="440" r="42"/>
+  <!-- Pita kaca mengalir (dua lapis: lebar lembut + inti tajam) -->
+  <g filter="url(#bn-soft)">
+    <path d="M -60 120 C 140 40 300 220 520 200 C 740 180 860 40 1084 60 L 1084 190 C 860 170 740 300 520 320 C 300 340 140 220 -60 250 Z"
+          fill="url(#bn-ribbon)"/>
   </g>
-  <g opacity="0.28" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round">
-    <path d="M 800 120 h 44"/>
-    <path d="M 822 98 v 44"/>
-    <path d="M 168 88 h 28"/>
-    <path d="M 182 74 v 28"/>
+  <path d="M -60 120 C 140 40 260 190 400 200"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.40" stroke-width="3"/>
+  <path d="M -60 250 C 140 220 260 320 400 322"
+        fill="none" stroke="#BFE9FF" stroke-opacity="0.35" stroke-width="3"/>
+  <path d="M 700 60 C 820 -10 900 40 1084 10 L 1084 150 C 900 120 820 60 700 60 Z"
+        fill="#FFFFFF" opacity="0.12"/>
+  <path d="M -60 420 C 200 470 340 480 560 470" fill="none" stroke="#A5F3FC"
+        stroke-opacity="0.30" stroke-width="18" filter="url(#bn-blur)"/>
+
+  <!-- gelembung dekoratif -->
+  <circle cx="980" cy="430" r="52" fill="#7DD3FC" opacity="0.30"/>
+  <circle cx="940" cy="400" r="16" fill="#FFFFFF" opacity="0.45"/>
+  <circle cx="60" cy="70" r="26" fill="#C084FC" opacity="0.40"/>
+
+  <!-- Halo gelap untuk teks -->
+  <!-- panel gelap di belakang teks: dasar kontras yang pasti -->
+  <ellipse cx="720" cy="245" rx="420" ry="330" fill="url(#bn-panel)"/>
+
+  <!-- ============================= Mark ============================= -->
+  <!-- Mark induk diskalakan 0.40 dan diletakkan di kiri.
+       bbox mark x 190..829, y 256..768 -->
+  <g transform="translate(54 58) scale(0.36)" filter="url(#bn-tile-shadow)">
+    <rect x="62" y="62" width="900" height="900" rx="200" fill="#1B1F9E"/>
+  </g>
+  <g transform="translate(54 58) scale(0.36)">
+    <clipPath id="bn-tile-clip"><rect x="62" y="62" width="900" height="900" rx="200"/></clipPath>
+    <g clip-path="url(#bn-tile-clip)">
+      <rect x="62" y="62" width="900" height="900" fill="url(#bn-bg)"/>
+      <rect x="62" y="62" width="900" height="900" fill="url(#bn-ribbon)" opacity="0.55"/>
+      <rect x="62" y="62" width="900" height="900" rx="200" fill="none"
+            stroke="#FFFFFF" stroke-width="34" stroke-opacity="0.5" filter="url(#bn-blur)"/>
+    </g>
+    <rect x="66" y="66" width="892" height="892" rx="196" fill="none"
+          stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="3"/>
+
+    <!-- gelembung + mata -->
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="url(#bn-bubble)"/>
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="none" stroke="url(#bn-rim)" stroke-width="26" stroke-linejoin="round"
+          filter="url(#bn-blur)" clip-path="url(#bn-bubble-clip)"/>
+    <g clip-path="url(#bn-bubble-clip)">
+      <path d="M 240 360 C 310 292 400 258 520 250 C 650 242 760 276 840 340"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="34" stroke-linecap="round"/>
+      <ellipse cx="330" cy="330" rx="120" ry="85" fill="#FFFFFF" opacity="0.50"
+               transform="rotate(-32 330 330)" filter="url(#bn-blur)"/>
+    </g>
+    <circle cx="428" cy="491" r="63" fill="url(#bn-eye)"/>
+    <circle cx="618" cy="492" r="61" fill="url(#bn-eye)"/>
+    <ellipse cx="406" cy="468" rx="24" ry="18" fill="#FFFFFF" opacity="0.9" transform="rotate(-22 406 468)"/>
+    <ellipse cx="597" cy="470" rx="22" ry="17" fill="#FFFFFF" opacity="0.88" transform="rotate(-22 597 470)"/>
   </g>
 
-  <g filter="url(#bn-shadow)">
-    <rect x="96" y="150" width="210" height="210" rx="58" fill="#FFFFFF"/>
-    <path d="M 140 330 C 118 306 108 276 108 252 C 108 206 152 174 201 174 C 250 174 294 206 294 252 C 294 298 250 330 201 330 C 192 330 183 329 175 327 L 150 338 C 143 341 137 335 139 328 Z" fill="#F4F0FF" />
-    <path d="M 163 306 V 254 L 201 288 L 239 254 V 306" fill="none" stroke="url(#bn-mark)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <!-- ============================= Teks ============================= -->
+  <!-- Halo teks: outline gelap tipis agar terbaca di atas pita terang -->
+  <g font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="452" y="268" font-size="96" font-weight="700" letter-spacing="-2"
+          fill="#0B0A3A" opacity="0.55" stroke="#0B0A3A" stroke-opacity="0.45"
+          stroke-width="9" stroke-linejoin="round">MiyoChat</text>
+    <text x="452" y="268" font-size="96" font-weight="700" letter-spacing="-2"
+          fill="#FFFFFF">MiyoChat</text>
 
-  <text x="344" y="250" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-1.5" fill="url(#bn-text)">MiyoChat</text>
-  <text x="348" y="312" font-family="'DejaVu Sans', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="30" font-weight="500" letter-spacing="4" fill="#2F2160" opacity="0.86">CHAT, SIMPLY. END-TO-END.</text>
-  <g opacity="0.92">
-    <rect x="348" y="352" width="132" height="36" rx="18" fill="#FFFFFF" opacity="0.9"/>
-    <text x="414" y="376" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED">E2EE</text>
-    <rect x="492" y="352" width="176" height="36" rx="18" fill="#FFFFFF" opacity="0.9"/>
-    <text x="580" y="376" text-anchor="middle" font-family="'DejaVu Sans', Arial, sans-serif" font-size="18" font-weight="700" fill="#7C3AED">FLUTTER + WEB</text>
+    <text x="456" y="322" font-size="24" font-weight="500" letter-spacing="4"
+          fill="#0B0A3A" opacity="0.5" stroke="#0B0A3A" stroke-opacity="0.4"
+          stroke-width="5" stroke-linejoin="round">CHAT, SIMPLY.</text>
+    <text x="456" y="322" font-size="24" font-weight="500" letter-spacing="4"
+          fill="#E7DBFF">CHAT, SIMPLY.</text>
+
+    <!-- pilar fitur -->
+    <text x="456" y="380" font-size="19" font-weight="600" letter-spacing="1.2"
+          fill="#0B0A3A" opacity="0.45" stroke="#0B0A3A" stroke-opacity="0.35"
+          stroke-width="4" stroke-linejoin="round">END-TO-END ENCRYPTED</text>
+    <text x="456" y="380" font-size="19" font-weight="600" letter-spacing="1.2"
+          fill="#C9B6FF">END-TO-END ENCRYPTED</text>
+
+    <text x="456" y="416" font-size="19" font-weight="600" letter-spacing="1.2"
+          fill="#0B0A3A" opacity="0.45" stroke="#0B0A3A" stroke-opacity="0.35"
+          stroke-width="4" stroke-linejoin="round">FLUTTER + WEB</text>
+    <text x="456" y="416" font-size="19" font-weight="600" letter-spacing="1.2"
+          fill="#9FD8FF">FLUTTER + WEB</text>
   </g>
 </svg>

@@ -111,8 +111,11 @@ if [ -d "$MOBILE/android" ]; then
   render "$BRAND/logo-monochrome.svg" 48 48 "$ANDROID_RES/drawable-xhdpi/ic_stat_miyo.png"
   render "$BRAND/logo-monochrome.svg" 72 72 "$ANDROID_RES/drawable-xxhdpi/ic_stat_miyo.png"
   render "$BRAND/logo-monochrome.svg" 96 96 "$ANDROID_RES/drawable-xxxhdpi/ic_stat_miyo.png"
-  # Splash native (flutter_native_splash) akan menimpa ini bila flutter tersedia.
-  render "$BRAND/splash.svg" 621 1380 "$ANDROID_RES/drawable-night/splash_bg.png" || true
+  # Splash native dihasilkan flutter_native_splash (langkah CI). JANGAN menulis
+  # hanya ke drawable-night: Android lint menolak resource yang punya kualifier
+  # -night tanpa versi dasar (MissingDefaultResource → build release GAGAL).
+  # Karena itu PNG dicetak ke folder assets; generator memakai berkas ini.
+  render "$BRAND/splash.svg" 621 1380 "$MOBILE/assets/icon/splash.png"
   # Ikon adaptif: foreground & background terpisah (area aman 66%).
   render "$BRAND/logo-foreground.svg" 432 432 "$ANDROID_RES/mipmap-mdpi/ic_launcher_foreground.png"
   render "$BRAND/logo-background.svg" 432 432 "$ANDROID_RES/mipmap-mdpi/ic_launcher_background.png"
@@ -139,9 +142,12 @@ if [ -d "$WEB" ]; then
   render "$BRAND/logo-icon.svg"        512  512 "$WEB/public/icon-512.png"
   render "$BRAND/logo-icon.svg"        192  192 "$WEB/public/icon-192.png"
   render "$BRAND/logo-maskable.svg"    512  512 "$WEB/public/icon-maskable-512.png"
+  # Favicon memakai versi full-bleed: rounded-rect menyisakan piksel
+  # transparan di pojok, dan itu terlihat kotor di tab browser.
   render "$BRAND/logo-monochrome.svg"   32   32 "$WEB/public/favicon-32.png"
-  render "$BRAND/logo-icon.svg"         48   48 "$WEB/public/favicon-48.png"
-  render "$BRAND/logo-icon.svg"         16   16 "$WEB/public/favicon-16.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 48 48 "$WEB/public/favicon-48.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 16 16 "$WEB/public/favicon-16.png"
+  render "$BRAND/logo-icon-fullbleed.svg" 180 180 "$WEB/public/apple-touch-icon.png"
   render "$BRAND/og-banner.svg"       1200  630 "$WEB/public/og-banner.png"
   render "$BRAND/logo-horizontal.svg" 1600  440 "$WEB/public/logo-horizontal.png"
   render "$BRAND/logo-icon.svg"       1024 1024 "$WEB/public/logo.png"
@@ -171,6 +177,17 @@ if [ -f "$ROOT/tools/check-contrast.py" ]; then
     log "kontras 21 tema: lolos WCAG AA"
   else
     warn "ada tema dengan kontras di bawah target — jalankan: python3 tools/check-contrast.py"
+  fi
+fi
+
+# Kontras teks pada ASET BRAND diukur dari piksel render (bukan dari stop
+# gradien). Ini menangkap kasus seperti banner lama yang "aman" di atas
+# gradien tetapi 1.5:1 di piksel nyata karena tertimpa pita/tile.
+if [ -f "$ROOT/tools/check-brand-pixels.cjs" ] && [ -d "$ROOT/tools/render/node_modules/sharp" ]; then
+  if node "$ROOT/tools/check-brand-pixels.cjs" >/dev/null 2>&1; then
+    log "kontras teks banner/OG/splash: lolos (diukur dari piksel)"
+  else
+    warn "teks banner/OG/splash ada di bawah ambang — jalankan: node tools/check-brand-pixels.cjs"
   fi
 fi
 

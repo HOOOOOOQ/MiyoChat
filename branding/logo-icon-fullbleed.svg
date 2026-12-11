@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat icon (full bleed)">
+  <title>MiyoChat — ikon full bleed (favicon)</title>
+  <!-- Sama seperti logo-icon.svg tetapi TANPA sudut membulat, sehingga tidak
+       ada piksel transparan di pojok. Dipakai untuk favicon & apple-touch-icon
+       (iOS membulatkan sendiri, dan PNG transparan terlihat kotor di tab).
+       Mark diperbesar (skala 1.06) agar tetap terbaca pada 16x16. -->
+  <defs>
+    <linearGradient id="fb-bg" x1="150" y1="0" x2="900" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B44FF8"/>
+      <stop offset="0.16" stop-color="#8B37F0"/>
+      <stop offset="0.38" stop-color="#5626DC"/>
+      <stop offset="0.58" stop-color="#2A33D4"/>
+      <stop offset="0.76" stop-color="#1650E2"/>
+      <stop offset="0.90" stop-color="#1281F2"/>
+      <stop offset="1" stop-color="#4FBEFF"/>
+    </linearGradient>
+    <linearGradient id="fb-bubble" x1="220" y1="280" x2="800" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7E2DEE"/>
+      <stop offset="0.26" stop-color="#4226D6"/>
+      <stop offset="0.54" stop-color="#1B31BF"/>
+      <stop offset="0.80" stop-color="#1450DC"/>
+      <stop offset="1" stop-color="#2E96FF"/>
+    </linearGradient>
+    <linearGradient id="fb-rim" x1="512" y1="256" x2="512" y2="772" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="0.48" stop-color="#D6E7FF" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="#8CC8FF" stop-opacity="0.72"/>
+    </linearGradient>
+    <linearGradient id="fb-eye" x1="380" y1="440" x2="470" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#CBD7FF"/>
+    </linearGradient>
+    <filter id="fb-blur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <clipPath id="fb-bubble-clip">
+      <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#fb-bg)"/>
+  <path d="M 0 560 L 560 0 L 1024 0 L 1024 180 L 180 1024 L 0 1024 Z" fill="#FFFFFF" opacity="0.12"/>
+  <ellipse cx="170" cy="140" rx="340" ry="250" fill="#FFFFFF" opacity="0.14" transform="rotate(-26 170 140)"/>
+  <ellipse cx="920" cy="930" rx="300" ry="230" fill="#8FDCFF" opacity="0.20" transform="rotate(-26 920 930)"/>
+
+  <g transform="translate(512 512) scale(1.06) translate(-509.5 -512)">
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="url(#fb-bubble)"/>
+    <path d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z"
+          fill="none" stroke="url(#fb-rim)" stroke-width="26" stroke-linejoin="round"
+          filter="url(#fb-blur)" clip-path="url(#fb-bubble-clip)"/>
+    <g clip-path="url(#fb-bubble-clip)">
+      <path d="M 240 360 C 310 292 400 258 520 250 C 650 242 760 276 840 340"
+            fill="none" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="34" stroke-linecap="round"/>
+      <ellipse cx="330" cy="330" rx="120" ry="85" fill="#FFFFFF" opacity="0.50"
+               transform="rotate(-32 330 330)" filter="url(#fb-blur)"/>
+    </g>
+    <circle cx="428" cy="491" r="63" fill="url(#fb-eye)"/>
+    <circle cx="618" cy="492" r="61" fill="url(#fb-eye)"/>
+    <ellipse cx="406" cy="468" rx="24" ry="18" fill="#FFFFFF" opacity="0.95" transform="rotate(-22 406 468)"/>
+    <ellipse cx="597" cy="470" rx="22" ry="17" fill="#FFFFFF" opacity="0.92" transform="rotate(-22 597 470)"/>
+  </g>
+</svg>

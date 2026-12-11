@@ -1,12 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat monochrome icon">
-  <title>MiyoChat — monochrome</title>
-  <!-- Satu warna (putih) untuk status bar Android, notifikasi FCM, dan themed icon Android 13 -->
-  <defs>
-    <mask id="mono-cut">
-      <rect width="1024" height="1024" fill="#000000"/>
-      <path d="M 512 246 C 704 246 836 356 836 512 C 836 668 704 778 512 778 C 470 778 430 774 394 766 L 280 822 C 262 831 244 815 248 796 L 268 720 C 214 674 188 598 188 512 C 188 356 320 246 512 246 Z" fill="#FFFFFF"/>
-      <path d="M 388 594 V 430 L 512 556 L 636 430 V 594" fill="none" stroke="#000000" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/>
-    </mask>
-  </defs>
-  <rect width="1024" height="1024" fill="#FFFFFF" mask="url(#mono-cut)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 1024 1024" role="img" aria-label="MiyoChat monochrome icon">
+  <title>MiyoChat — monokrom (notifikasi / satu warna)</title>
+  <!-- Versi satu warna: gelembung diisi warna tunggal, MATA menjadi LUBANG
+       (evenodd) supaya tetap terbaca saat dicetak atau jadi ikon notifikasi
+       Android (yang hanya memakai alpha). Geometri = mark induk. -->
+  <path fill="#000000" fill-rule="evenodd"
+        d="M 815 424 C 824 445 829 468 829 490 C 830 512 828 537 819 556 C 810 576 790 592 774 607 C 758 622 740 635 722 647 C 705 659 689 670 671 679 C 654 688 635 693 617 700 C 599 707 582 715 565 722 C 548 728 531 736 513 740 C 495 745 476 747 457 747 C 439 747 420 744 402 739 C 384 734 375 711 351 716 C 327 721 275 776 259 768 C 242 760 258 692 252 668 C 246 644 230 638 222 622 C 213 606 206 589 200 573 C 195 556 190 538 190 521 C 189 504 189 487 195 470 C 202 454 212 437 228 424 C 243 412 276 404 289 395 C 302 385 301 377 307 369 C 312 361 315 353 320 345 C 325 337 329 329 335 322 C 342 315 350 310 358 305 C 365 300 373 297 381 293 C 389 289 397 285 405 281 C 414 277 421 274 430 271 C 439 268 448 264 457 262 C 467 260 477 259 487 258 C 497 257 507 257 518 256 C 529 256 542 256 554 256 C 567 257 580 257 596 259 C 611 260 629 261 646 266 C 662 271 680 278 694 288 C 709 297 718 311 732 325 C 747 338 767 351 781 367 C 795 384 807 404 815 424 Z
+           M 428 428 A 63 63 0 1 0 428 554 A 63 63 0 1 0 428 428 Z
+           M 618 431 A 61 61 0 1 0 618 553 A 61 61 0 1 0 618 431 Z"/>
 </svg>

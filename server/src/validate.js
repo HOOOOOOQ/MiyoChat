@@ -12,10 +12,15 @@ export const usernameSchema = z
   .regex(/^[a-z0-9_]{3,20}$/, 'Username 3–20 karakter: a-z, 0-9, garis bawah');
 
 // Payload E2EE: satu ciphertext AES-256-GCM base64 per perangkat penerima.
+// `mac` = tag autentikasi GCM. Tanpa ini integritas pesan tidak bisa diuji
+// dan pesan Flutter (yang memisahkan tag) tidak bisa didekripsi.
+// Catatan: zod MEMBUANG field yang tidak dideklarasikan — karena itu `mac`
+// harus ada di sini, kalau tidak server diam-diam menghapusnya.
 export const cipherEnvelope = z.object({
   ciphertext: z.string().min(16).max(20000),
   nonce: z.string().min(8).max(64),
-  version: z.number().int().min(1).max(2).optional()
+  mac: z.string().min(8).max(64).optional(),
+  version: z.number().int().min(1).max(3).optional()
 });
 
 export const ciphertextMap = z.record(objectId, cipherEnvelope);

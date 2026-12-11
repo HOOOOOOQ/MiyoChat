@@ -57,7 +57,7 @@ class _MessageBubbleState extends State<MessageBubble> {
       final bytes = await ApiService.instance.download(media.url);
       final plain = media.keyBase64 != null
           ? await E2eeService.instance
-              .decryptBytes(bytes, media.keyBase64!, media.ivBase64 ?? '')
+              .decryptBytes(bytes, media.keyBase64!, media.ivBase64 ?? '', media.macBase64)
           : bytes;
       if (!mounted) return;
       setState(() => _imageBytes = Uint8List.fromList(plain));
@@ -73,7 +73,7 @@ class _MessageBubbleState extends State<MessageBubble> {
     try {
       final bytes = await ApiService.instance.download(media.url);
       final plain = media.keyBase64 != null
-          ? await E2eeService.instance.decryptBytes(bytes, media.keyBase64!, media.ivBase64 ?? '')
+          ? await E2eeService.instance.decryptBytes(bytes, media.keyBase64!, media.ivBase64 ?? '', media.macBase64)
           : bytes;
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/${media.name ?? 'miyochat-file'}');

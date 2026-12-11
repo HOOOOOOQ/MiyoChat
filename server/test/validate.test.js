@@ -48,3 +48,36 @@ test('assertObjectId: menolak id sembarang (mencegah CastError 500)', () => {
     assert.throws(() => assertObjectId(bad), /tidak valid/);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Regresi: skema User pernah memakai enum berisi NAMA FIELD
+// ('lastSeen','profilePhoto','about') sehingga nilai default 'everyone'
+// ditolak dan SETIAP pembuatan user gagal ("User validation failed").
+// Bug ini tidak pernah terlihat di lokal karena tes integrasi di-skip tanpa
+// MongoDB; baru muncul saat CI menyediakan MongoDB. Tes ini murni (tanpa DB).
+// ---------------------------------------------------------------------------
+test('User: default privasi "everyone" harus lolos validasi skema', async () => {
+  const { User } = await import('../src/models.js');
+
+  const user = new User({ googleSub: 'regression-privacy', email: 'a@b.c', displayName: 'Tes' });
+  const err = user.validateSync();
+  assert.equal(err, undefined, err ? `validator menolak default: ${err.message}` : '');
+  assert.equal(user.privacy.lastSeen, 'everyone');
+  assert.equal(user.privacy.profilePhoto, 'everyone');
+  assert.equal(user.privacy.about, 'everyone');
+});
+
+test('User: hanya nilai privasi yang sah (everyone/contacts/nobody) diterima', async () => {
+  const { User } = await import('../src/models.js');
+
+  for (const value of ['everyone', 'contacts', 'nobody']) {
+    const ok = new User({ googleSub: `u-${value}`, privacy: { lastSeen: value } });
+    assert.equal(ok.validateSync(), undefined, `nilai sah "${value}" ditolak`);
+  }
+
+  // Nama field bukan nilai yang sah — ini justru bug lama.
+  for (const wrong of ['lastSeen', 'profilePhoto', 'about']) {
+    const bad = new User({ googleSub: `u-${wrong}`, privacy: { lastSeen: wrong } });
+    assert.notEqual(bad.validateSync(), undefined, `nilai tidak sah "${wrong}" diterima`);
+  }
+});

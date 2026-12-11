@@ -2,7 +2,12 @@ import mongoose from 'mongoose';
 
 const { Schema, model } = mongoose;
 
-const privacy = { type: String, enum: ['lastSeen', 'profilePhoto', 'about'], default: 'everyone' };
+// Nilai privasi yang SAH. Sebelumnya enum ini berisi nama field
+// ('lastSeen','profilePhoto','about') sehingga nilai default 'everyone'
+// ditolak oleh validator — akibatnya SETIAP pembuatan user gagal dengan
+// "User validation failed". Ditemukan oleh tes integrasi di CI.
+const PRIVACY_VALUES = ['everyone', 'contacts', 'nobody'];
+const privacy = { type: String, enum: PRIVACY_VALUES, default: 'everyone' };
 
 const userSchema = new Schema({
   googleSub: { type: String, unique: true, sparse: true, index: true },
@@ -92,8 +97,15 @@ const messageSchema = new Schema({
   kind: { type: String, enum: ['text', 'media', 'system'], default: 'text' },
 
   // E2EE: ciphertext base64 per perangkat penerima. Server tidak bisa membacanya.
-  // Map key = deviceId, value = { ciphertext, nonce, version }.
-  ciphertexts: { type: Map, of: new Schema({ ciphertext: String, nonce: String, version: Number }, { _id: false }) },
+  // Map key = deviceId, value = { ciphertext, nonce, mac, version }.
+  // `mac` wajib disimpan agar klien bisa memverifikasi integritas (AES-GCM).
+  ciphertexts: {
+    type: Map,
+    of: new Schema(
+      { ciphertext: String, nonce: String, mac: String, version: Number },
+      { _id: false },
+    ),
+  },
   envelopeVersion: { type: Number, default: 1 },
   // Metadata non-rahasia untuk kebutuhan pratinjau/notifikasi generik.
   hint: { type: String, maxlength: 140 },

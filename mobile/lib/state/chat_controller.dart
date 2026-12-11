@@ -218,7 +218,9 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  Future<void> startChatWith(String username) async {
+  /// Membuat/membuka percakapan langsung dengan [username].
+  /// Mengembalikan id percakapan agar pemanggil bisa langsung membukanya.
+  Future<String> startChatWith(String username) async {
     final result = await ApiService.instance.post('/conversations/direct',
         body: {'username': username}) as Map<String, dynamic>;
     final conversation = (result['conversation'] as Map).cast<String, dynamic>();
@@ -304,6 +306,7 @@ class ChatController extends ChangeNotifier {
         'size': bytes.length,
         'keyB64': encryptedFile.keyBase64,
         'ivB64': encryptedFile.ivBase64,
+        'msgMacB64': encryptedFile.macBase64,
       },
     });
   }
@@ -362,9 +365,10 @@ class ChatController extends ChangeNotifier {
       try {
         await ApiService.instance.post('/messages', body: payload);
         _patchLocal(local.id, (message) => message.copyWith(pending: false));
-      } catch (error) {
+      } catch (exception) {
         _patchLocal(local.id, (message) => message.copyWith(pending: false, failed: true));
-        error = error is ApiException ? error.message : 'Gagal mengirim pesan';
+        // Jangan pakai nama `error`: itu field state (final), bukan variabel lokal.
+        error = exception is ApiException ? exception.message : 'Gagal mengirim pesan';
       }
     }
     notifyListeners();
