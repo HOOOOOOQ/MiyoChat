@@ -492,6 +492,33 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # Sidik sertifikat BUKAN rahasia (memang dipublikasikan ke Firebase &
+      # Google Cloud), jadi aman disimpan agar bisa dibaca ulang tanpa
+      # mengunduh artifact. Tidak ada nilai secret lain yang ditulis.
+      - name: Publikasikan sidik sertifikat ke ci-logs/
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
+          [ -f apk-certs.txt ] || exit 0
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo "commit: ${{ github.sha }}"
+            echo "sha1_match: ${{ steps.cert.outputs.sha1_match }}"
+            echo "api_diisi: $([ -n "${{ steps.cfg.outputs.api }}" ] && echo ya || echo tidak)"
+            echo
+            cat apk-certs.txt
+            echo
+            [ -f "$APK" ] && ls -l "$APK" | awk '{print "apk bytes:", $5}'
+          } > /tmp/certs.md
+          B64="$(base64 -w0 /tmp/certs.md)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/apk-${GITHUB_RUN_ID}.txt" \
+            -f message="sidik sertifikat APK run ${GITHUB_RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan sidik sertifikat opsional gagal"
+
       - name: Ringkasan artifact di job summary
         if: always()
         run: |
