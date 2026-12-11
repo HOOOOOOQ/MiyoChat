@@ -40,7 +40,11 @@ const REMOTE_DIR = '/'; // root server Pterodactyl = /home/container
 // nilai apa pun), sehingga `args.has('--with-deps')` bisa benar tanpa flag.
 const args = new Set(process.argv.slice(2));
 const dryRun = args.has('--dry-run');
-// --with-deps dipakai CI (node_modules sudah diinstal dengan --omit=dev).
+// node_modules TIDAK dikirim: Client API hanya menerima satu berkas per
+// request, dan 7000+ request membuat job kehabisan waktu (terbukti: run
+// 48743431108 dibatalkan di menit 20). Dependensi dipasang di server lewat
+// Startup Command sekali jalan (lihat docs/DEPLOYMENT.md), bukan dari sini.
+// --with-deps tetap tersedia untuk keperluan khusus.
 const INCLUDE_DEPS = args.has('--with-deps') || process.env.DEPLOY_WITH_DEPS === 'true';
 const keepPackage = args.has('--keep-package');
 
@@ -497,11 +501,10 @@ async function main() {
         `Isi root: ${rootFiles.map((f) => f.name).join(', ')}`
     );
   }
-  const hasDeps = rootFiles.some((item) => item.name === 'node_modules');
-  if (INCLUDE_DEPS && !hasDeps) {
+  if (INCLUDE_DEPS && !rootFiles.some((item) => item.name === 'node_modules')) {
     throw new Error('node_modules tidak ada di root server setelah deploy.');
   }
-  log(`root server berisi ${rootFiles.length} entri; kode${hasDeps ? ' & node_modules' : ''} siap (${extraction})`);
+  log(`root server berisi ${rootFiles.length} entri; kode siap (${extraction})`);
 
   // 5. Hapus arsip agar tidak menumpuk, lalu nyalakan server.
   await api(panelUrl, apiKey, `/servers/${server.identifier}/files/delete`, {

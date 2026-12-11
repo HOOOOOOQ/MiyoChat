@@ -46,7 +46,7 @@ jobs:
   deploy:
     name: Deploy ke Pterodactyl
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -136,15 +136,6 @@ jobs:
           fi
 
       # --------------------------------------------------------------- Deploy
-      # node_modules produksi ikut dikirim karena konsol Pterodactyl hanya
-      # meneruskan stdin ke proses aplikasi (bukan shell), sehingga `npm ci`
-      # tidak bisa dijalankan dari jauh. Semua dependensi murni JS: aman
-      # dipakai lintas distro Linux. Dijalankan SETELAH tes agar devDependency
-      # (supertest) yang dibutuhkan tes tidak terhapus lebih dulu.
-      - name: npm ci --omit=dev (dependensi yang ikut dikirim)
-        working-directory: server
-        run: npm ci --omit=dev --no-audit --no-fund
-
       - name: Susun .env dan kirim ke panel
         env:
           # --- server runtime ---
@@ -180,7 +171,7 @@ jobs:
           fi
 
           set +e
-          node tools/deploy_pterodactyl.mjs --with-deps 2>&1 | tee /tmp/deploy.log
+          node tools/deploy_pterodactyl.mjs 2>&1 | tee /tmp/deploy.log
           STATUS=${PIPESTATUS[0]}
           set -e
           if [ "$STATUS" -ne 0 ]; then
@@ -280,6 +271,25 @@ jobs:
             -f message="ci log deploy ${RUN_ID}" -f content="$B64" -f branch="main" \
             || echo "::warning::pencatatan log opsional gagal"
 
+
+      - name: Panduan Startup Command (sekali saja)
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "### Wajib sekali di panel: Startup Command"
+            echo ""
+            echo "Kode dikirim **tanpa** \`node_modules\` (Client API hanya bisa satu berkas per"
+            echo "request; 7000+ unggahan membuat job timeout). Pasang dependensi sekali lewat"
+            echo "Startup Command di panel, lalu kembalikan ke \`npm start\`:"
+            echo ""
+            echo '```bash'
+            echo "npm ci --omit=dev --no-audit --no-fund && npm start"
+            echo '```'
+            echo ""
+            echo "Setelah konsol menampilkan \`MiyoChat API listening\`, ubah Startup Command"
+            echo "menjadi \`npm start\` agar tidak memasang ulang setiap restart."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ringkasan deploy
         if: always()
