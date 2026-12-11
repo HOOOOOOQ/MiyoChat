@@ -1,0 +1,11 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48824315697
+
+PTERO_SERVER_ID yang diisi sekarang: https://domayer.notmemc.my.id/server/c46249c0
+
+status HTTP panel: 200
+
+jumlah server terlihat: 2
+
+identifier . nama . status . node
+521f6767 . ZomBie . ? . node-1
+c46249c0 . MiyoChat . ? . node-1
