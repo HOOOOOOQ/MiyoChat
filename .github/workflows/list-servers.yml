@@ -1,0 +1,98 @@
+# =============================================================================
+# Daftar server yang terlihat oleh PTERO_API_KEY.
+#
+# Dipakai saat PTERO_SERVER_ID tidak cocok dengan server mana pun: kita perlu
+# tahu identifier apa yang SEBENARNYA ada. Hanya mencetak identifier, nama,
+# dan status — tidak pernah API key, tidak pernah nilai rahasia.
+# =============================================================================
+name: Daftar Server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/list-servers.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: list-servers
+  cancel-in-progress: true
+
+jobs:
+  list:
+    name: Server yang terlihat API key
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+      PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+      PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+    steps:
+      - name: Ambil daftar server
+        run: |
+          set -uo pipefail
+          OUT=/tmp/servers.txt
+          : > "$OUT"
+          echo "PTERO_SERVER_ID yang diisi sekarang: ${PTERO_SERVER_ID:-（kosong）}" >> "$OUT"
+          echo "" >> "$OUT"
+
+          curl -sS -w '\nHTTP=%{http_code}\n' \
+            -H "Authorization: Bearer $PTERO_API_KEY" \
+            -H "Accept: application/json" \
+            "${PTERO_PANEL_URL%/}/api/client" > /tmp/raw.json 2>/tmp/curl.err || true
+
+          HTTP="$(grep -o 'HTTP=[0-9]*' /tmp/raw.json | tail -1 | cut -d= -f2)"
+          echo "status HTTP panel: ${HTTP:-000}" >> "$OUT"
+          if [ -s /tmp/curl.err ]; then
+            echo "keterangan: tidak bisa menghubungi panel" >> "$OUT"
+          fi
+          echo "" >> "$OUT"
+
+          # Buang baris HTTP= sebelum di-parse.
+          grep -v '^HTTP=' /tmp/raw.json | node -e '
+            let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+              let j;
+              try { j=JSON.parse(d); } catch(e) {
+                console.log("respons bukan JSON (periksa PTERO_PANEL_URL / tipe API key)");
+                return;
+              }
+              const list=(j.data||[]);
+              console.log(`jumlah server terlihat: ${list.length}`);
+              console.log("");
+              console.log("identifier . nama . status . node");
+              for(const s of list){
+                const a=s.attributes||{};
+                console.log(`${a.identifier} . ${a.name} . ${a.status||"?"} . ${a.node||"?"}`);
+              }
+              if(!list.length){
+                console.log("");
+                console.log("Tidak ada server. Kemungkinan:");
+                console.log("- ini Application API key (ptla_), bukan Client API key (ptlc_)");
+                console.log("- key milik akun yang tidak memiliki server");
+              }
+            });' >> "$OUT"
+
+          cat "$OUT"
+          { echo "## Server di panel"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simpan hasil ke ci-logs
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
+            echo ""
+            cat /tmp/servers.txt 2>/dev/null || echo "(tidak ada hasil)"
+          } > /tmp/hasil.txt
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/servers-${RUN_ID}.txt" \
+            -f message="daftar server ${RUN_ID}" \
+            -f content="$(base64 -w0 /tmp/hasil.txt)" -f branch="main" \
+            || echo "::warning::pencatatan hasil opsional gagal"
