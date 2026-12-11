@@ -27,7 +27,6 @@ DNAME="${KEY_DNAME:-CN=MiyoChat, OU=Mobile, O=MiyoChat, L=Karawang, ST=Jawa Bara
 log()  { printf '\033[1;35m[keystore]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[keystore][err]\033[0m %s\n' "$*" >&2; exit 1; }
 
-command -v keytool >/dev/null 2>&1 || die "keytool tidak ditemukan. Pasang JDK 17 (Termux: pkg install openjdk-17)."
 command -v base64 >/dev/null 2>&1 || die "base64 tidak ditemukan"
 
 mkdir -p "$OUT_DIR"
@@ -48,7 +47,30 @@ random_password() {
 }
 
 STORE_PASSWORD="${KEYSTORE_PASSWORD:-$(random_password)}"
-KEY_PASSWORD="${KEY_PASSWORD:-$(random_password)}"
+
+# -----------------------------------------------------------------------------
+# PENTING: PKCS12 hanya punya SATU password.
+#
+# keytool menolak `-keypass` yang berbeda dari `-storepass` untuk PKCS12 dan
+# mencetak:
+#   Warning: Different store and key passwords not supported for PKCS12
+#   Keystores. Ignoring user-specified keypass value.
+# Artinya keystore tersimpan dengan password STORE saja. Kalau KEY_PASSWORD
+# diisi nilai acak yang berbeda (perilaku versi lama skrip ini), Gradle nanti
+# mencoba keyPassword itu dan gagal dengan pesan membingungkan:
+#   Given final block not properly padded
+# Jadi KEY_PASSWORD WAJIB sama dengan STORE_PASSWORD. Bukan pilihan desain,
+# melainkan batasan format.
+# -----------------------------------------------------------------------------
+if [ -n "${KEY_PASSWORD:-}" ] && [ "${KEY_PASSWORD}" != "${STORE_PASSWORD}" ]; then
+  die "KEY_PASSWORD berbeda dari KEYSTORE_PASSWORD.
+       Keystore PKCS12 hanya mendukung satu password, jadi nilai berbeda akan
+       diabaikan keytool dan membuat build APK gagal saat menandatangani.
+       Kosongkan KEY_PASSWORD (skrip akan menyamakannya), atau isi sama persis."
+fi
+KEY_PASSWORD="$STORE_PASSWORD"
+
+command -v keytool >/dev/null 2>&1 || die "keytool tidak ditemukan. Pasang JDK 17 (Termux: pkg install openjdk-17)."
 
 log "membuat keystore RSA 2048 (validity $VALIDITY hari, alias $ALIAS)"
 keytool -genkeypair \
@@ -59,7 +81,7 @@ keytool -genkeypair \
   -keysize 2048 \
   -validity "$VALIDITY" \
   -storepass "$STORE_PASSWORD" \
-  -keypass "$KEY_PASSWORD" \
+  -keypass "$STORE_PASSWORD" \
   -dname "$DNAME"
 
 log "menulis file pendamping"
@@ -72,6 +94,7 @@ Dibuat: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 KEY_ALIAS=$ALIAS
 KEYSTORE_PASSWORD=$STORE_PASSWORD
 KEY_PASSWORD=$KEY_PASSWORD
+# Keduanya SELALU sama: keystore PKCS12 hanya mendukung satu password.
 
 GitHub Secrets yang harus dibuat (Settings → Secrets and variables → Actions):
   KEYSTORE_BASE64  = isi keystore-base64.txt
