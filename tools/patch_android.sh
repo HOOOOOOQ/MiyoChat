@@ -803,12 +803,25 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   # jadi tetap berjalan di lingkungan mana pun.
   # -----------------------------------------------------------------------
   if [ -n "${KEY_PASSWORD:-}" ] && [ "${KEY_PASSWORD}" != "${KEYSTORE_PASSWORD}" ]; then
+    # Sidik jari SHA-256 dari password BUKAN password itu sendiri: tidak bisa
+    # dibalik, tetapi cukup untuk membuktikan kedua nilai berbeda — termasuk
+    # saat bedanya hanya spasi di ujung atau huruf besar/kecil.
+    FP_STORE="$(printf '%s' "${KEYSTORE_PASSWORD}" | sha256sum | cut -c1-12)"
+    FP_KEY="$(printf '%s' "${KEY_PASSWORD}" | sha256sum | cut -c1-12)"
+    LEN_STORE="${#KEYSTORE_PASSWORD}"
+    LEN_KEY="${#KEY_PASSWORD}"
     die "KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD.
        Keystore PKCS12 hanya punya satu password, jadi penandatanganan akan
        gagal dengan 'Given final block not properly padded'.
        Perbaikan: isi secret KEY_PASSWORD dengan nilai yang SAMA PERSIS
        seperti KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
-       Lihat docs/SECRETS.md bagian 6."
+       Lihat docs/SECRETS.md bagian 6.
+
+       Bukti (sidik jari, bukan passwordnya):
+         KEYSTORE_PASSWORD : ${LEN_STORE} karakter, sha256 ${FP_STORE}…
+         KEY_PASSWORD      : ${LEN_KEY} karakter, sha256 ${FP_KEY}…
+       Bila panjangnya sama tetapi sidik jari berbeda, kemungkinan besar ada
+       spasi/newline di ujung salah satu nilai."
   fi
   log "password store dan key konsisten"
 
