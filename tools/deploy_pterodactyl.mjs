@@ -185,6 +185,28 @@ function createPackage({ workDir, env }) {
   // Wings memakai libarchive dan lebih andal mendeteksi .tar.gz yang dibuat
   // dengan header eksplisit (bukan stream gzip dari pipe). `--format=gnu`
   // dan tanpa path absolut menghindari entri aneh seperti ././@LongLink.
+  // Daftar entri arsip DITURUNKAN dari berkas yang benar-benar dikumpulkan.
+  //
+  // Sebelumnya daftar ini di-hardcode dan tidak memuat `scripts`, padahal
+  // collectServerFiles() mengumpulkannya. Akibatnya `scripts/prestart.mjs`
+  // TIDAK pernah sampai ke server, sementara package.json yang dikirim
+  // memanggil `node scripts/prestart.mjs` — server pasti gagal start dengan
+  // "Cannot find module". Bug ini tidak terdeteksi karena `tar` hanya
+  // memperingatkan entri yang hilang, dan peringatan itu tidak menggagalkan
+  // langkah mana pun.
+  // Entri arsip = nama tingkat atas dari setiap berkas yang dikumpulkan
+  // (`src/app.js` → `./src`), plus berkas tunggal seperti `./package.json`.
+  // `.env` SENGAJA tidak ikut di `files`: collectServerFiles() melewatinya
+  // (di repo tidak boleh ada .env) dan berkasnya baru dibuat di sini. Tanpa
+  // baris berikut, .env tidak pernah masuk arsip dan server start tanpa
+  // MONGODB_URI/JWT_SECRET — dulu tertutup karena daftar entri di-hardcode.
+  const tops = new Set(['.env']);
+  for (const rel of files) tops.add(rel.split('/')[0]);
+  const entries = [...tops].map((name) => `./${name}`);
+  if (INCLUDE_DEPS) entries.push('./node_modules');
+
+  log(`entri arsip: ${entries.join(' ')}`);
+
   const archive = path.join(workDir, 'miyochat-server.tar.gz');
   execFileSync(
     'tar',
@@ -197,15 +219,29 @@ function createPackage({ workDir, env }) {
       '--numeric-owner',
       '-C',
       stage,
-      './package.json',
-      './package-lock.json',
-      './src',
-      './.env',
-      './.env.example',
-      ...(INCLUDE_DEPS ? ['./node_modules'] : [])
+      ...entries
     ],
     { stdio: 'inherit' }
   );
+
+  // Penjaga NYATA: baca kembali isi arsip dan pastikan setiap berkas yang
+  // dikumpulkan benar-benar ada di dalamnya. Bug sebelumnya (scripts/ tidak
+  // masuk daftar) lolos karena `tar` hanya memperingatkan entri yang hilang.
+  const listed = new Set(
+    execFileSync('tar', ['-tzf', archive], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+      .split('\n')
+      .map((line) => line.replace(/^\.\//, '').trim())
+      .filter(Boolean)
+  );
+  const expected = [...files, '.env'];
+  const missing = expected.filter((rel) => !listed.has(rel));
+  if (missing.length) {
+    throw new Error(
+      `Arsip tidak lengkap: ${missing.length} berkas hilang, mis. ${missing.slice(0, 5).join(', ')}. ` +
+        'Deploy dibatalkan agar server tidak crash karena berkas yang tidak ada.'
+    );
+  }
+  log(`verifikasi arsip: ${expected.length} berkas lengkap (termasuk .env)`);
   return archive;
 }
 
