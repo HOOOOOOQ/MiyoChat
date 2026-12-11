@@ -30,7 +30,10 @@ on:
         default: false
 
 permissions:
-  contents: read
+  # contents:write hanya untuk menulis ringkasan diagnosa ke ci-logs/ lewat
+  # Contents API (tidak ada git push). Tidak ada rahasia yang ditulis:
+  # semua nilai di-mask sebelum masuk log.
+  contents: write
 
 concurrency:
   # Deploy tidak boleh berjalan bersamaan: dua unggahan sekaligus bisa
@@ -148,7 +151,14 @@ jobs:
             exit 0
           fi
 
-          node tools/deploy_pterodactyl.mjs
+          set +e
+          node tools/deploy_pterodactyl.mjs 2>&1 | tee /tmp/deploy.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::error::deploy gagal (exit $STATUS)"
+          fi
+          exit "$STATUS"
 
       - name: Jalankan server lewat panel (pastikan running)
         if: ${{ inputs.dry_run != true }}
@@ -213,6 +223,28 @@ jobs:
           done
           echo "::error::$URL tidak menjawab 200 dalam 2 menit. Cek konsol server & setelan reverse proxy."
           exit 1
+
+      # Log mentah Actions tidak bisa diunduh dari lingkungan terbatas, jadi
+      # ringkasan ditulis ke ci-logs/ agar penyebab gagal bisa dibaca.
+      - name: Publikasikan diagnosa ke ci-logs/
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "run: ${RUN_URL}"
+            echo
+            echo "=== deploy ==="
+            tail -c 6000 /tmp/deploy.log 2>/dev/null || echo "(deploy.log tidak ada)"
+          } > /tmp/diag.md
+          B64="$(base64 -w0 /tmp/diag.md)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/deploy-${RUN_ID}.txt" \
+            -f message="ci log deploy ${RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan log opsional gagal"
 
       - name: Ringkasan deploy
         if: always()

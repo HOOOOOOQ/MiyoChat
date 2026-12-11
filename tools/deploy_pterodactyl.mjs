@@ -124,18 +124,37 @@ function createPackage({ workDir, env }) {
 
 async function api(panelUrl, apiKey, endpoint, init = {}) {
   const url = `${panelUrl.replace(/\/+$/, '')}/api/client${endpoint}`;
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      Accept: 'application/json',
-      ...(init.headers || {})
-    }
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+        ...(init.headers || {})
+      }
+    });
+  } catch (error) {
+    // Kegagalan jaringan bukan bug kode: sebut host, jangan tampilkan promise
+    // mentah ("fetch failed") yang membingungkan saat membaca log CI.
+    const host = new URL(url).host;
+    throw new Error(
+      `Tidak bisa menghubungi panel di ${host} (${error.cause?.code || error.message}). ` +
+        'Periksa PTERO_PANEL_URL (harus https://panel…, tanpa /api) dan apakah panel dapat diakses dari internet.'
+    );
+  }
   const text = await response.text();
   if (!response.ok) {
     // Jangan pernah mencetak header permintaan; hanya status + pesan server.
-    throw new Error(`Pterodactyl ${init.method || 'GET'} ${endpoint} → ${response.status} ${text.slice(0, 400)}`);
+    const hint =
+      response.status === 401 || response.status === 403
+        ? ' (key salah tipe? gunakan Client API key, bukan Application API key)'
+        : response.status === 404
+          ? ' (PTERO_SERVER_ID salah, atau Client API dinonaktifkan panel)'
+          : '';
+    throw new Error(
+      `Pterodactyl ${init.method || 'GET'} ${endpoint} → ${response.status}${hint} ${text.slice(0, 300)}`
+    );
   }
   if (!text) return null;
   try {
