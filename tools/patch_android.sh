@@ -185,6 +185,7 @@ if not has_signing_block and android_block:
         inject = (
             f"\n{indent}// >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)\n"
             f"{indent}signingConfigs {{\n"
+            f"{indent}    // Nama HARUS \"release\": buildTypes.release merujuk nama ini.\n"
             f"{indent}    create(\"release\") {{\n"
             f"{indent}        def propsFile = rootProject.file(\"key.properties\")\n"
             f"{indent}        if (propsFile.exists()) {{\n"
@@ -218,8 +219,11 @@ else:
     # SigningConfig tanpa storeFile membuat assembleRelease gagal.
     src = re.sub(
         r"(?m)^(\s*)signingConfig\s+(signingConfigs\.debug|signingConfigs\.getByName\(.debug.\))\s*$",
+        # `signingConfigs.release` adalah property dinamis: bila config bernama
+        # lain, Groovy memberi null dan AGP diam-diam memakai debug key.
+        # getByName("release") membuat masalah itu terlihat sebagai error.
         lambda m: f'{m.group(1)}signingConfig rootProject.file("key.properties").exists() '
-                  f'? signingConfigs.release : signingConfigs.debug',
+                  f'? signingConfigs.getByName("release") : signingConfigs.getByName("debug")',
         src,
         count=1,
     )

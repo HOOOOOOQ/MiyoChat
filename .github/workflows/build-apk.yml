@@ -387,6 +387,13 @@ jobs:
           echo "apksigner: $APKSIGNER"
           "$APKSIGNER" verify --print-certs "$APK" | tee apk-certs.txt
 
+          # Jejak signing dari Gradle: buktikan apakah config release dipakai.
+          # Hanya nama alias/path (bukan kata sandi) yang dicetak skrip patch.
+          if [ -f /tmp/build-apk.log ]; then
+            echo "--- jejak signing dari log build ---"
+            grep -E '\[miyochat\]|SigningConfig|signingConfig' /tmp/build-apk.log | tail -15 || true
+          fi
+
           SHA1="$(grep -m1 'certificate SHA-1 digest' apk-certs.txt | sed 's/.*digest: //')"
           SHA256="$(grep -m1 'certificate SHA-256 digest' apk-certs.txt | sed 's/.*digest: //')"
           DN="$(grep -m1 'certificate DN' apk-certs.txt | sed 's/.*DN: //')"
