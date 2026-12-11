@@ -140,6 +140,20 @@ detik, bukan 7 menit) dengan pesan:
 Bila itu muncul, cukup samakan kedua secret itu lalu jalankan ulang **Build APK** — tidak ada
 yang perlu diubah di kode.
 
+### Kenapa ini mudah terjadi
+
+`tools/gen-keystore.sh` versi lama membuat **dua** password acak terpisah, lalu mencetak
+keduanya ke `passwords.txt`. Saat keytool membuat keystore PKCS12, ia mengabaikan `-keypass`
+dan hanya menyimpan password store. Akibatnya `passwords.txt` berisi `KEY_PASSWORD` yang
+secara teknis **tidak pernah tersimpan di dalam keystore**.
+
+Skrip sekarang menyamakan keduanya secara eksplisit dan menolak `KEY_PASSWORD` yang berbeda,
+jadi kesalahan ini tidak bisa terulang saat membuat keystore baru.
+
+Untuk keystore yang **sudah terlanjur** dibuat, cukup tetapkan `KEY_PASSWORD` =
+`KEYSTORE_PASSWORD` di GitHub Secrets. Tidak perlu membuat keystore baru dan tidak perlu
+mendaftar ulang SHA-1 ke Firebase.
+
 ---
 
 ## 7. Alur nilai dari secret sampai ke APK
