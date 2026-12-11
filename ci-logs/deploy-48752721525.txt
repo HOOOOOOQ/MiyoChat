@@ -1,0 +1,15 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48752721525
+
+[deploy] menyusun paket server
+[deploy] isi paket: 28 berkas
+[deploy] paket siap: miyochat-server.tar.gz (66 KB)
+[deploy] mengambil identitas server dari panel
+[deploy] server: MiyoChat (c46249c0)
+[deploy] memastikan folder uploads ada (tidak dihapus)
+[deploy] root sebelum deploy: node_modules, src, uploads
+[deploy] menghentikan server sebelum mengganti berkas
+[deploy] mengirim paket sebagai payload base64 lewat files/write
+[deploy] payload terkirim (0.1 MB, base64)
+[deploy] menyalakan server (prestart akan mengekstrak payload)
+[deploy][warn] server belum running: status terakhir "offline", diharapkan "running"
+[deploy] deploy selesai
