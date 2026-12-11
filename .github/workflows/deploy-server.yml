@@ -65,14 +65,6 @@ jobs:
         working-directory: server
         run: npm ci --no-audit --no-fund
 
-      # node_modules produksi ikut dikirim karena konsol Pterodactyl hanya
-      # meneruskan stdin ke proses aplikasi (bukan shell), sehingga `npm ci`
-      # tidak bisa dijalankan dari jauh. Semua dependensi murni JS: aman
-      # dipakai lintas distro Linux.
-      - name: npm ci --omit=dev (dependensi yang ikut dikirim)
-        working-directory: server
-        run: npm ci --omit=dev --no-audit --no-fund
-
       - name: npm test (server)
         working-directory: server
         env:
@@ -146,6 +138,15 @@ jobs:
           fi
 
       # --------------------------------------------------------------- Deploy
+      # node_modules produksi ikut dikirim karena konsol Pterodactyl hanya
+      # meneruskan stdin ke proses aplikasi (bukan shell), sehingga `npm ci`
+      # tidak bisa dijalankan dari jauh. Semua dependensi murni JS: aman
+      # dipakai lintas distro Linux. Dijalankan SETELAH tes agar devDependency
+      # (supertest) yang dibutuhkan tes tidak terhapus lebih dulu.
+      - name: npm ci --omit=dev (dependensi yang ikut dikirim)
+        working-directory: server
+        run: npm ci --omit=dev --no-audit --no-fund
+
       - name: Susun .env dan kirim ke panel
         env:
           # --- server runtime ---
