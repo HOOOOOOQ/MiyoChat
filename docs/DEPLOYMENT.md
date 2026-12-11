@@ -219,6 +219,24 @@ Cocok bila panel hanya memberi IP:port dan Anda tidak ingin menyentuh firewall.
 3. Sertifikat: `certbot --nginx -d api.domain-anda.com` (Let's Encrypt) atau Caddy yang
    mengurus TLS otomatis.
 
+### Cek otomatis sebelum mengisi API_BASE_URL
+
+Ada skrip yang menjawab "alamatnya apa dan sudah HTTPS belum" tanpa menebak:
+
+```bash
+PTERO_PANEL_URL=https://panel.domain.com \
+PTERO_API_KEY=... PTERO_SERVER_ID=abc123 \
+node tools/check-allocation.mjs
+
+# setelah tunnel/proxy jadi:
+... node tools/check-allocation.mjs --https-host=api.domain-anda.com
+```
+
+Keluarannya menyebut allocation `IP:port`, status server, lalu menguji
+`https://HOST/api/health`. Skrip **tidak pernah mencetak API key** dan tidak menulis
+apa pun ke repo. Kode keluar: `0` siap, `1` belum ada HTTPS / health bukan 200,
+`2` panel tidak bisa dihubungi.
+
 ### Yang tidak bisa dipakai
 
 - `http://IP:PORT` langsung → ditolak APK release.
