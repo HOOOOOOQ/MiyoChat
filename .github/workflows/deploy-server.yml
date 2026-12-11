@@ -101,6 +101,27 @@ jobs:
           fi
           echo "Semua secret wajib tersedia."
 
+          # PTERO_SERVER_ID harus identifier short-UUID, bukan URL panel.
+          # Skrip deploy menormalkannya, tetapi diperingatkan di sini agar
+          # pemilik repo segera memperbaiki secret-nya.
+          case "$PTERO_SERVER_ID" in
+            http://*|https://*)
+              echo "::warning::PTERO_SERVER_ID berisi URL, bukan identifier. Ambil bagian setelah /server/ (mis. c46249c0)."
+              ;;
+            *) ;;
+          esac
+          # PTERO_PANEL_URL tidak boleh berakhiran /api.
+          case "$PTERO_PANEL_URL" in
+            */api|*/api/)
+              echo "::error::PTERO_PANEL_URL tidak boleh berakhiran /api — isi hanya origin panel, mis. https://panel.domain.com"
+              exit 1
+              ;;
+            https://*) ;;
+            *)
+              echo "::warning::PTERO_PANEL_URL bukan https — kredensial API akan terkirim tanpa TLS."
+              ;;
+          esac
+
       - name: Peringatan bila GOOGLE_CLIENT_ID berbeda dari GOOGLE_WEB_CLIENT_ID
         env:
           SERVER_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
