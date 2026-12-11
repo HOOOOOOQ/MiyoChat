@@ -159,7 +159,13 @@ class PushService {
       // Simpan agar logout bisa menghapus token yang SAMA (token bisa berubah
       // setelah refresh, jadi yang disimpan adalah nilai terakhir).
       if (token != null) {
-        await SecureStore.instance.savePushToken(token);
+        try {
+          await SecureStore.instance.savePushToken(token);
+        } catch (error) {
+          // Tanpa cache lokal, logout tidak bisa menghapus token ini nanti —
+          // catat saja, jangan sampai registrasi ikut gagal.
+          debugPrint('[push] token tidak bisa disimpan: $error');
+        }
         await _sendToken(token);
       }
       _listenRefresh();
@@ -175,16 +181,20 @@ class PushService {
         'token': token,
         'platform': 'android',
       });
-    } on ApiException catch (error) {
+    } catch (error) {
       // Jangan mengganggu pengguna: push bersifat pelengkap.
-      debugPrint('[push] server menolak token: ${error.message}');
+      debugPrint('[push] server menolak token: $error');
     }
   }
 
   void _listenRefresh() {
     _tokenSub?.cancel();
     _tokenSub = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      await SecureStore.instance.savePushToken(token);
+      try {
+        await SecureStore.instance.savePushToken(token);
+      } catch (error) {
+        debugPrint('[push] token refresh tidak bisa disimpan: $error');
+      }
       await _sendToken(token);
     });
   }
@@ -233,7 +243,14 @@ class PushService {
 
   /// Hapus token di server + berhenti mendengarkan. Dipanggil saat logout.
   Future<void> unregister() async {
-    final token = await SecureStore.instance.readPushToken();
+    // Secure storage bisa tidak tersedia (mis. lingkungan tes, atau keystore
+    // perangkat rusak). Logout TIDAK boleh gagal karena push.
+    String? token;
+    try {
+      token = await SecureStore.instance.readPushToken();
+    } catch (error) {
+      debugPrint('[push] token lokal tidak terbaca: $error');
+    }
     await _tokenSub?.cancel();
     await _messageSub?.cancel();
     await _openedSub?.cancel();
@@ -243,11 +260,16 @@ class PushService {
     if (token == null) return;
     try {
       await ApiService.instance.delete('/devices/push-token', body: {'token': token});
-    } on ApiException catch (error) {
-      // Offline tetap boleh logout; token akan dihapus server saat gagal kirim.
-      debugPrint('[push] gagal menghapus token: ${error.message}');
+    } catch (error) {
+      // Offline / server mati tetap boleh logout; server juga memangkas token
+      // yang gagal dikirim, jadi tidak ada token yatim yang tertinggal.
+      debugPrint('[push] gagal menghapus token: $error');
     }
-    await SecureStore.instance.clearPushToken();
+    try {
+      await SecureStore.instance.clearPushToken();
+    } catch (error) {
+      debugPrint('[push] gagal menghapus token lokal: $error');
+    }
     if (_available) {
       try {
         await FirebaseMessaging.instance.deleteToken();
