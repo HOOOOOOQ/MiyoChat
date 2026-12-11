@@ -160,6 +160,14 @@ async function main() {
     const ip = primary.attributes.ip;
     const port = primary.attributes.port;
     console.log(`Allocation: ${ip}:${port}`);
+    if (ip === '0.0.0.0' || ip === '::') {
+      // Panel kadang menyimpan 0.0.0.0 sebagai "semua antarmuka". Alamat ini
+      // tidak bisa dihubungi dari luar, jadi jangan sampai dikira alamat nyata.
+      console.log('');
+      console.log('CATATAN: 0.0.0.0 berarti "semua antarmuka" di dalam container.');
+      console.log('Alamat itu TIDAK bisa dihubungi dari internet. IP publik yang');
+      console.log('sebenarnya ada di halaman server panel (atau di DNS domain Anda).');
+    }
   }
   console.log('');
 
