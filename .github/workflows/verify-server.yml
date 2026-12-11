@@ -1,0 +1,124 @@
+# =============================================================================
+# Verifikasi isi server di Pterodactyl (Tahap 3 lanjutan).
+#
+# Menjawab pertanyaan yang tidak dijawab "success" pada workflow deploy:
+# apakah berkas SUNGGUHAN sampai, dan apakah server SUNGGUHAN hidup?
+#
+# Membaca via Client API:
+#   - daftar berkas di root server (nama + ukuran saja),
+#   - status power server.
+#
+# Tidak pernah menulis API key. Hasil disimpan ke ci-logs/ agar terbaca.
+# =============================================================================
+name: Verifikasi Server
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-server.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: verify-server
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Periksa berkas & status server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+      PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+      PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+    steps:
+      - name: Periksa lewat Client API
+        run: |
+          set -uo pipefail
+          OUT=/tmp/verify.txt
+          : > "$OUT"
+
+          # Identifier server dari daftar server yang terlihat key ini.
+          ID="$(curl -sS -H "Authorization: Bearer $PTERO_API_KEY" \
+                 -H "Accept: application/json" \
+                 "${PTERO_PANEL_URL%/}/api/client" \
+               | node -e '
+                   let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+                     try{
+                       const j=JSON.parse(d);
+                       const want=process.argv[1];
+                       const s=(j.data||[]).find(x=>x.attributes.identifier===want)
+                            || (j.data||[])[0];
+                       process.stdout.write(s?s.attributes.identifier:"");
+                     }catch(e){}
+                   });' "$PTERO_SERVER_ID")"
+          echo "identifier: ${ID:-TIDAK-ADA}" >> "$OUT"
+          if [ -z "$ID" ]; then
+            echo "GAGAL: identifier server tidak ditemukan" >> "$OUT"
+            cat "$OUT"; exit 1
+          fi
+
+          # 1. Status power
+          echo "" >> "$OUT"
+          echo "=== status server ===" >> "$OUT"
+          curl -sS -H "Authorization: Bearer $PTERO_API_KEY" \
+            "${PTERO_PANEL_URL%/}/api/client/servers/$ID/resources" \
+            | node -e '
+                let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+                  try{
+                    const a=JSON.parse(d).attributes;
+                    console.log("state:", a.current_state);
+                    if(a.resources) console.log("uptime_ms:", a.resources.uptime);
+                  }catch(e){console.log("tidak bisa membaca resources");}
+                });' >> "$OUT"
+
+          # 2. Daftar berkas di root — bukti paling langsung bahwa deploy sampai.
+          echo "" >> "$OUT"
+          echo "=== berkas di root server ===" >> "$OUT"
+          curl -sS -H "Authorization: Bearer $PTERO_API_KEY" \
+            "${PTERO_PANEL_URL%/}/api/client/servers/$ID/files/list?directory=%2F" \
+            | node -e '
+                let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+                  try{
+                    const list=(JSON.parse(d).data||[]).map(x=>x.attributes)
+                      .sort((a,b)=>a.name.localeCompare(b.name));
+                    for(const f of list){
+                      console.log(`${f.is_file?"FILE":"DIR "}  ${String(f.size).padStart(9)}  ${f.name}`);
+                    }
+                    const names=list.map(f=>f.name);
+                    const perlu=["package.json","src","scripts",".env"];
+                    const hilang=perlu.filter(n=>!names.includes(n));
+                    console.log("");
+                    console.log(hilang.length
+                      ? "HILANG: "+hilang.join(", ")
+                      : "LENGKAP: package.json, src/, scripts/, .env semuanya ada");
+                    if(names.includes("miyochat-payload.b64"))
+                      console.log("CATATAN: payload masih ada — prestart belum dijalankan");
+                  }catch(e){console.log("tidak bisa membaca daftar berkas");}
+                });' >> "$OUT"
+
+          cat "$OUT"
+          { echo "## Verifikasi server"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simpan hasil ke ci-logs
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
+            echo ""
+            cat /tmp/verify.txt 2>/dev/null || echo "(tidak ada hasil)"
+          } > /tmp/hasil.txt
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/verify-${RUN_ID}.txt" \
+            -f message="verifikasi server ${RUN_ID}" \
+            -f content="$(base64 -w0 /tmp/hasil.txt)" -f branch="main" \
+            || echo "::warning::pencatatan hasil opsional gagal"
