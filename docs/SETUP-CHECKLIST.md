@@ -140,7 +140,13 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
    > Artinya keytool **mengabaikan** `-keypass` dan memakai password store. Kalau Anda mengisi
    > `KEY_PASSWORD` dengan nilai berbeda, penandatanganan APK akan gagal dengan
    > `Given final block not properly padded` atau `Cannot recover key`.
-   > Cukup salin nilai yang sama ke dua secret tersebut.
+   > Cukup salin nilai yang sama ke dua secret tersebut, atau **lewati `KEY_PASSWORD`
+   > sama sekali** — `tools/patch_android.sh` otomatis memakai `KEYSTORE_PASSWORD`.
+   >
+   > Versi lama `setup-keystore.yml` membuat password kunci yang **berbeda** dan menulisnya
+   > sebagai `KEY_PASSWORD`. Nilai itu tidak pernah benar-benar tersimpan di keystore, jadi
+   > build APK selalu gagal. Workflow sekarang menyamakan keduanya. Keystore yang sudah
+   > terlanjur dibuat **tidak perlu diganti** — cukup perbaiki/padam secret `KEY_PASSWORD`.
 
 4. **Hapus artifact**: halaman run → Artifacts → ikon 🗑. (Retention otomatis 1 hari.)
 5. Simpan salinan `miyochat-release.jks` + password di password manager. Kehilangan = tidak bisa
