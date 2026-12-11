@@ -122,6 +122,24 @@ Kalau `KEY_PASSWORD` diisi nilai **berbeda**, Gradle akan gagal saat menandatang
 `Cannot recover key` / `Given final block not properly padded`.
 Cara paling aman: **salin nilai yang sama** ke kedua secret.
 
+### Cara mengenali gejalanya
+
+| Gejala di log GitHub Actions | Arti |
+|---|---|
+| `KeytoolException: Failed to read key … not properly padded` | `KEY_PASSWORD` ≠ `KEYSTORE_PASSWORD` |
+| `Cannot recover key` | Sama seperti di atas |
+| `APK ditandatangani DEBUG padahal KEYSTORE_BASE64 ada` | Perbaikan signing belum jalan / keystore salah |
+
+Sejak perbaikan terbaru, `tools/patch_android.sh` **berhenti lebih awal** (dalam hitungan
+detik, bukan 7 menit) dengan pesan:
+
+```
+[android][err] KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD. …
+```
+
+Bila itu muncul, cukup samakan kedua secret itu lalu jalankan ulang **Build APK** — tidak ada
+yang perlu diubah di kode.
+
 ---
 
 ## 7. Alur nilai dari secret sampai ke APK
