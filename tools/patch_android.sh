@@ -754,14 +754,21 @@ KEY_PROPS="$ANDROID_DIR/key.properties"
 if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   mkdir -p "$ANDROID_DIR/app"
   echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_DIR/app/miyochat-release.jks"
+  # storeFile HARUS absolut.
+  # Sebelumnya berisi "miyochat-release.jks", yang oleh Gradle diresolusi
+  # terhadap *root project* (mobile/android/), padahal berkasnya ditulis ke
+  # app/. Akibatnya SigningConfig release kosong dan AGP diam-diam memakai
+  # debug key — APK "release" tertandatangani CN=Android Debug.
   cat > "$KEY_PROPS" <<EOF
 storePassword=${KEYSTORE_PASSWORD}
 keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}
 keyAlias=${KEY_ALIAS:-miyochat}
-storeFile=miyochat-release.jks
+storeFile=$ANDROID_DIR/app/miyochat-release.jks
 EOF
   chmod 600 "$KEY_PROPS"
-  log "key.properties dibuat dari Secrets"
+  # Salinan di root project: template lama & Gradle lain mencarinya di sini.
+  cp "$KEY_PROPS" "$ANDROID_DIR/key.properties.root" 2>/dev/null || true
+  log "key.properties dibuat dari Secrets (storeFile absolut)"
 else
   warn "KEYSTORE_BASE64 tidak ada — APK akan ditandatangani dengan debug key (hanya untuk uji)"
 fi
