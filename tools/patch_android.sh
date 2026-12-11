@@ -788,8 +788,11 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
     else
       warn "keytool tidak bisa membaca keystore — password/alias salah?"
     fi
+    # `|| true` WAJIB: grep -c mengembalikan status 1 saat hitungannya 0, dan
+    # dengan `set -e` itu mematikan seluruh skrip tanpa pesan — dulu muncul
+    # sebagai "Process completed with exit code 1" tanpa penjelasan.
     ENTRY_COUNT="$(keytool -list -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
-      -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -c 'PrivateKeyEntry')"
+      -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -c 'PrivateKeyEntry' || true)"
     log "entri PrivateKeyEntry: ${ENTRY_COUNT:-?} (diharapkan >=1, alias ${KEY_ALIAS:-miyochat})"
 
   fi
