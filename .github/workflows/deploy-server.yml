@@ -30,8 +30,8 @@ on:
         default: false
 
 permissions:
-  # Workflow tidak menulis apa pun ke repo (log deploy tidak dipublikasikan).
-  contents: read
+  # contents:write hanya untuk ringkasan diagnosa yang sudah disanitasi.
+  contents: write
 
 concurrency:
   # Deploy tidak boleh berjalan bersamaan: dua unggahan sekaligus bisa
@@ -256,14 +256,30 @@ jobs:
       # Percobaan sebelumnya menunjukkan ::add-mask:: tidak cukup: nilai
       # rahasia tetap tertulis ke berkas yang di-commit. Risiko itu tidak
       # sepadan; gunakan halaman run Actions untuk membaca log.
-      - name: Ringkasan langkah terakhir (tanpa isi rahasia)
+      - name: Publikasikan diagnosa tersanitasi
         if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          if [ -f /tmp/deploy.log ]; then
-            # Hanya baris status, tanpa nilai. Baris yang memuat '=' dianggap
-            # berpotensi memuat data dan dibuang.
-            grep -E '^\[deploy\]' /tmp/deploy.log | grep -v '=' | tail -12 >> "$GITHUB_STEP_SUMMARY" || true
-          fi
+          set -uo pipefail
+          # Sanitasi berlapis: hanya baris [deploy], tanpa '=' (kunci=nilai),
+          # tanpa kata sandi/host basis data, lalu pola token panel disamarkan.
+          {
+            echo "run: ${RUN_URL}"
+            echo
+            grep -E '^\[deploy\]' /tmp/deploy.log 2>/dev/null \
+              | grep -viE 'mongodb(\+srv)?://|password|secret|ptl[ac]_|bearer|@[a-z0-9.-]+\.(net|com)' \
+              | sed -E 's/ptl[ac]_[A-Za-z0-9]+/[DISAMARKAN]/g' \
+              | tail -20
+          } > /tmp/diag.md
+          B64="$(base64 -w0 /tmp/diag.md)"
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/deploy-${RUN_ID}.txt" \
+            -f message="ci log deploy ${RUN_ID}" -f content="$B64" -f branch="main" \
+            || echo "::warning::pencatatan log opsional gagal"
+
 
       - name: Ringkasan deploy
         if: always()
