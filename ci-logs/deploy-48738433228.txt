@@ -1,0 +1,16 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48738433228
+
+=== deploy ===
+::add-mask::ptlc_A163xkYOwVigAqvtM4utXmrtJUGTqotnww4dcnE3s0U
+::add-mask::mongodb+srv://kunyukvall_db_user:ZyKEYpR7Mm6NGh6w@miyochat.uwdwi4d.mongodb.net
+::add-mask::10668e68e35cf7532f634c1077dd67af0522e61f5209918facc923fdfcc0df47f74bd6a2a4508248ea76867e6d8d1b01703541af9e4e7ef5164f1840dea9f8cc
+::add-mask::314020912920-m302edgrmn0bfh9t6ue0nedkhkabtjek.apps.googleusercontent.com
+[deploy] menyusun paket server
+[deploy] isi paket: 27 berkas
+[deploy] paket siap: miyochat-server.tar.gz (67 KB)
+[deploy] mengambil identitas server dari panel
+[deploy] server: MiyoChat (c46249c0)
+[deploy] memastikan folder uploads ada (tidak dihapus)
+[deploy] menghentikan server sebelum mengganti berkas
+[deploy] mengunggah paket
+[deploy][error] Tidak bisa menghubungi panel di domayer.notmemc.my.id (Request with GET/HEAD method cannot have body.). Periksa PTERO_PANEL_URL (harus https://panel…, tanpa /api) dan apakah panel dapat diakses dari internet.
