@@ -1,0 +1,234 @@
+# =============================================================================
+# Deploy server MiyoChat ke Pterodactyl.
+#
+# Alur: tes → validasi secret → susun .env → kirim kode (satu tar.gz) →
+#       npm ci --omit=dev → power restart → (opsional) cek /api/health.
+#
+# Yang TIDAK pernah dilakukan workflow ini:
+#   * mencetak nilai secret (semua nilai di-mask lewat ::add-mask::),
+#   * menulis PORT ke .env (Pterodactyl menyuntikkan port panel sendiri),
+#   * menghapus folder uploads/ (arsip tidak memuatnya, jadi mustahil tertimpa).
+#
+# Bila Pterodactyl API tidak bisa dipakai, lihat jalur manual di
+# docs/DEPLOYMENT.md (§ Deploy manual lewat panel).
+# =============================================================================
+name: Deploy Server
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - 'tools/deploy_pterodactyl.mjs'
+      - '.github/workflows/deploy-server.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Hanya susun paket, jangan kirim ke panel'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # Deploy tidak boleh berjalan bersamaan: dua unggahan sekaligus bisa
+  # menghasilkan campuran berkas lama dan baru.
+  group: deploy-server
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  deploy:
+    name: Deploy ke Pterodactyl
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      # ----------------------------------------------------------------- Tes
+      - name: npm ci (server)
+        working-directory: server
+        run: npm ci --no-audit --no-fund
+
+      - name: npm test (server)
+        working-directory: server
+        env:
+          # Tes integrasi butuh MongoDB; tanpa ini 9 tes di-skip (bukan gagal).
+          # Service Mongo tidak dipakai agar deploy tetap ringan & cepat.
+          NODE_ENV: test
+        run: npm test
+
+      # ------------------------------------------------------- Validasi secret
+      - name: Validasi secret wajib
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+          PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+          PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in MONGODB_URI JWT_SECRET GOOGLE_CLIENT_ID PTERO_PANEL_URL PTERO_API_KEY PTERO_SERVER_ID; do
+            value="${!name:-}"
+            if [ -z "$value" ]; then
+              missing+=("$name")
+            else
+              # Nama yang terisi, bukan nilainya, yang boleh terlihat di log.
+              echo "::add-mask::$value"
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Secret berikut belum diisi: ${missing[*]}"
+            echo "Buka Settings → Secrets and variables → Actions → Secrets."
+            exit 1
+          fi
+          echo "Semua secret wajib tersedia."
+
+      - name: Peringatan bila GOOGLE_CLIENT_ID berbeda dari GOOGLE_WEB_CLIENT_ID
+        env:
+          SERVER_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          APK_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          # Nilai tidak pernah dicetak; hanya perbandingan panjang dan kesamaan.
+          if [ -z "${APK_ID:-}" ]; then
+            echo "::warning::GOOGLE_WEB_CLIENT_ID belum diisi — APK akan dibangun tanpa Google Sign-In."
+          elif [ "${SERVER_ID}" != "${APK_ID}" ]; then
+            echo "::warning::GOOGLE_CLIENT_ID (server) BERBEDA dari GOOGLE_WEB_CLIENT_ID (APK)."
+            echo "Kedua nilai harus client ID tipe **Web** yang sama, kalau tidak login Google akan ditolak server (401 audience mismatch)."
+          else
+            echo "GOOGLE_CLIENT_ID dan GOOGLE_WEB_CLIENT_ID identik — benar."
+          fi
+
+      # --------------------------------------------------------------- Deploy
+      - name: Susun .env dan kirim ke panel
+        env:
+          # --- server runtime ---
+          NODE_ENV: ${{ vars.NODE_ENV || 'production' }}
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          JWT_ACCESS_TTL: ${{ vars.JWT_ACCESS_TTL || '15m' }}
+          JWT_REFRESH_TTL: ${{ vars.JWT_REFRESH_TTL || '30d' }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          UPLOAD_DIR: ${{ vars.UPLOAD_DIR || '/home/container/uploads' }}
+          TRUST_PROXY: ${{ vars.TRUST_PROXY || '1' }}
+          # Opsional: hanya dikirim bila memang diisi.
+          CORS_ORIGINS: ${{ secrets.CORS_ORIGINS || vars.CORS_ORIGINS }}
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+          # --- panel ---
+          PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+          PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+          PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          # Mask semua nilai rahasia sebelum apa pun mencetaknya.
+          for value in "$MONGODB_URI" "$JWT_SECRET" "$GOOGLE_CLIENT_ID" "$PTERO_API_KEY" \
+                       "$FIREBASE_SERVICE_ACCOUNT_BASE64" "$CORS_ORIGINS"; do
+            [ -n "$value" ] && echo "::add-mask::$value"
+          done
+
+          if [ "${DRY_RUN:-false}" = "true" ]; then
+            node tools/deploy_pterodactyl.mjs --dry-run --keep-package
+            echo "### Dry run" >> "$GITHUB_STEP_SUMMARY"
+            echo "Paket disusun tanpa dikirim ke panel." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          node tools/deploy_pterodactyl.mjs
+
+      - name: Jalankan server lewat panel (pastikan running)
+        if: ${{ inputs.dry_run != true }}
+        env:
+          PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+          PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+          PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$PTERO_API_KEY"
+          PANEL="${PTERO_PANEL_URL%/}"
+          # Status resource: memastikan server tidak berhenti karena restart gagal.
+          for attempt in $(seq 1 20); do
+            STATE="$(curl -sS -H "Authorization: Bearer $PTERO_API_KEY" \
+              -H 'Accept: application/json' "$PANEL/api/client/servers/$PTERO_SERVER_ID/resources" \
+              | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const j=JSON.parse(d);console.log(j.attributes?.current_state||"?")}catch{console.log("?")}})')"
+            echo "status: $STATE (percobaan $attempt)"
+            case "$STATE" in
+              running) exit 0 ;;
+              starting) ;;
+              offline|stopping)
+                # Nyalakan sekali; jangan berulang supaya tidak membanjiri panel.
+                if [ "$attempt" = "4" ]; then
+                  curl -sS -X POST -H "Authorization: Bearer $PTERO_API_KEY" \
+                    -H 'Content-Type: application/json' -H 'Accept: application/json' \
+                    -d '{"signal":"start"}' "$PANEL/api/client/servers/$PTERO_SERVER_ID/power" >/dev/null || true
+                fi
+                ;;
+            esac
+            sleep 6
+          done
+          echo "::warning::Server belum berstatus running setelah ditunggu. Cek konsol di panel."
+
+      - name: Cek /api/health
+        if: ${{ inputs.dry_run != true }}
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL || vars.API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${API_BASE_URL:-}" ]; then
+            echo "### Cek kesehatan dilewati" >> "$GITHUB_STEP_SUMMARY"
+            echo "API_BASE_URL belum diisi, jadi /api/health tidak bisa diperiksa otomatis." >> "$GITHUB_STEP_SUMMARY"
+            echo "Isi secret/variable API_BASE_URL (mis. https://api.domain.com/api) lalu jalankan ulang workflow ini."
+            exit 0
+          fi
+          URL="${API_BASE_URL%/}/health"
+          echo "memeriksa $URL"
+          for attempt in $(seq 1 24); do
+            CODE="$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 10 "$URL" || echo 000)"
+            if [ "$CODE" = "200" ]; then
+              echo "health OK: $(cat /tmp/health.json)"
+              {
+                echo "### ✅ Server sehat"
+                echo '```json'
+                cat /tmp/health.json
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "percobaan $attempt/24 → HTTP $CODE"
+            sleep 5
+          done
+          echo "::error::$URL tidak menjawab 200 dalam 2 menit. Cek konsol server & setelan reverse proxy."
+          exit 1
+
+      - name: Ringkasan deploy
+        if: always()
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL || vars.API_BASE_URL }}
+        run: |
+          {
+            echo "## Deploy server"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Panel: \`${{ secrets.PTERO_PANEL_URL }}\`"
+            echo "- Server ID: \`${{ secrets.PTERO_SERVER_ID }}\`"
+            echo "- Port: **tidak** ditulis ke .env (disuntikkan panel)"
+            echo "- Uploads: tidak disentuh"
+            if [ -n "${API_BASE_URL:-}" ]; then
+              echo "- Health: diperiksa otomatis di langkah sebelumnya"
+            else
+              echo "- Health: **dilewati** (API_BASE_URL belum diisi)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

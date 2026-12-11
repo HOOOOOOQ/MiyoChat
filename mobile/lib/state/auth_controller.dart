@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/push_service.dart';
 import '../services/session.dart';
 
 enum AuthStatus { booting, signedOut, needsUsername, signedIn, error }
@@ -36,6 +39,9 @@ class AuthController extends ChangeNotifier {
       _status = AuthStatus.signedOut;
     }
     notifyListeners();
+    // Auto-login juga harus mendaftarkan ulang token (token FCM bisa berputar
+    // saat aplikasi tidak berjalan). Tidak menunggu: push bukan hal kritis.
+    if (_status == AuthStatus.signedIn) unawaited(_setupPush());
   }
 
   Future<void> signInWithGoogle() async {
@@ -53,6 +59,7 @@ class AuthController extends ChangeNotifier {
       _error = error.toString();
     }
     notifyListeners();
+    if (_status == AuthStatus.signedIn) unawaited(_setupPush());
   }
 
   Future<void> saveUsername(String username) async {
@@ -76,9 +83,17 @@ class AuthController extends ChangeNotifier {
       _error = error.message;
     }
     notifyListeners();
+    // Alur "pilih username" juga berakhir di status signedIn.
+    if (_status == AuthStatus.signedIn) unawaited(_setupPush());
   }
 
   Future<void> logout() async {
+    // Hapus token push SEBELUM sesi dihapus: endpoint butuh access token.
+    try {
+      await PushService.instance.unregister();
+    } catch (_) {
+      // Offline / server mati tidak boleh menghalangi logout.
+    }
     await SessionService.instance.logout();
     _user = null;
     _deviceId = null;
@@ -89,5 +104,15 @@ class AuthController extends ChangeNotifier {
   void clearError() {
     _error = null;
     notifyListeners();
+  }
+
+  /// Daftarkan perangkat untuk push. Aman dipanggil berkali-kali dan tidak
+  /// pernah melempar error: tanpa google-services.json push hanya nonaktif.
+  Future<void> _setupPush() async {
+    try {
+      await PushService.instance.registerForUser();
+    } catch (error) {
+      debugPrint('[auth] push dilewati: $error');
+    }
   }
 }

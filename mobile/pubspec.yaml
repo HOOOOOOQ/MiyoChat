@@ -30,6 +30,14 @@ dependencies:
   path_provider: ^2.1.5
   # Pemilih gambar/file dari perangkat
   image_picker: ^1.1.2
+  # Push notification (FCM). Dua paket ini WAJIB berpasangan dengan
+  # android/app/google-services.json yang dibuat dari secret CI.
+  # Tanpa file itu aplikasi tetap jalan — lihat services/push_service.dart.
+  firebase_core: ^3.8.0
+  firebase_messaging: ^15.1.5
+  # Notifikasi saat aplikasi di depan (foreground) — FCM tidak menampilkannya
+  # sendiri di Android, jadi kita render lokal.
+  flutter_local_notifications: ^18.0.1
 
 dev_dependencies:
   flutter_test:

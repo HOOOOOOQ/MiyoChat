@@ -101,14 +101,34 @@ jobs:
           I_GOOGLE: ${{ inputs.google_web_client_id }}
           V_GOOGLE: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
         run: |
-          API="${I_API:-${S_API:-${V_API:-https://api.example.com/api}}}"
-          WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
+          set -uo pipefail
+          # Alamat server TIDAK boleh ditebak: APK dengan alamat palsu membuat
+          # pengguna melihat "gagal terhubung" tanpa penjelasan. Kosong = build
+          # tetap jalan, tetapi dinyatakan belum bisa login.
+          API="${I_API:-${S_API:-${V_API:-}}}"
+          if [ -n "$API" ]; then
+            WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
+          else
+            WS="${S_WS:-${V_WS:-}}"
+          fi
           GOOGLE="${I_GOOGLE:-${S_GOOGLE:-${V_GOOGLE:-}}}"
           echo "api=$API" >> "$GITHUB_OUTPUT"
           echo "ws=$WS" >> "$GITHUB_OUTPUT"
           echo "google=$GOOGLE" >> "$GITHUB_OUTPUT"
-          echo "API_BASE_URL = $API"
-          echo "WS_BASE_URL  = $WS"
+          echo "API kosong: $([ -z "$API" ] && echo ya || echo tidak)"
+
+          if [ -z "$API" ]; then
+            echo "::warning::API_BASE_URL kosong — APK akan dibangun tetapi BELUM BISA LOGIN."
+          else
+            echo "API_BASE_URL terisi (host: $(echo "$API" | sed -E 's#^[a-z]+://([^/]+).*#\1#'))"
+            case "$API" in
+              https://*) ;;
+              *) echo "::warning::API_BASE_URL bukan https — aplikasi release menolak koneksi tidak aman." ;;
+            esac
+          fi
+          if [ -z "$WS" ]; then
+            echo "::warning::WS_BASE_URL kosong — realtime tidak akan tersambung (fallback REST tetap jalan)."
+          fi
           if [ -z "$GOOGLE" ]; then
             echo "::warning::GOOGLE_WEB_CLIENT_ID kosong — Google Sign-In akan gagal di APK ini."
           fi
@@ -351,6 +371,10 @@ jobs:
         id: cert
         env:
           HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+          # SHA-1 yang terdaftar di Firebase / OAuth Android. Boleh ditimpa
+          # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
+          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
         run: |
           set -euo pipefail
           APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
@@ -364,7 +388,30 @@ jobs:
           echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
+          # Bandingkan dengan SHA-1 terdaftar (case-insensitive, tanpa spasi).
+          NORM_SHA1="$(echo "$SHA1" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
+          NORM_EXPECTED="$(echo "${EXPECTED_SHA1:-}" | tr '[:lower:]' '[:upper:]' | tr -d ' ')"
+          SHA1_MATCH="tidak-diketahui"
+          if [ -n "$NORM_EXPECTED" ]; then
+            if [ "$NORM_SHA1" = "$NORM_EXPECTED" ]; then SHA1_MATCH="cocok"; else SHA1_MATCH="BEDA"; fi
+          fi
+          echo "sha1_match=$SHA1_MATCH" >> "$GITHUB_OUTPUT"
+
           {
+            if [ -z "${API_BASE_URL_EFFECTIVE:-}" ]; then
+              echo "## ⛔ APK BELUM BISA LOGIN: ALAMAT SERVER BELUM DIISI"
+              echo ""
+              echo "APK ini **dibangun dengan alamat server kosong**, jadi aplikasi tidak akan"
+              echo "bisa login atau mengirim pesan. Ini bukan bug APK — konfigurasinya yang belum ada."
+              echo ""
+              echo "Isi secret/variable \`API_BASE_URL\` (mis. \`https://api.domain.com/api\`) dan"
+              echo "\`WS_BASE_URL\` (mis. \`wss://api.domain.com/ws\`), lalu jalankan workflow ini lagi."
+              echo ""
+              echo "APK ini **hanya untuk uji tampilan/instalasi**, bukan untuk dipakai."
+              echo ""
+              echo "---"
+              echo ""
+            fi
             echo "## 📱 APK MiyoChat siap"
             echo ""
             echo '```text'
@@ -373,6 +420,24 @@ jobs:
             echo "SHA-1        : $SHA1"
             echo "SHA-256      : $SHA256"
             echo '```'
+            echo ""
+            if [ "$SHA1_MATCH" = "cocok" ]; then
+              echo "✅ SHA-1 di atas **COCOK** dengan fingerprint yang terdaftar di Firebase/OAuth Android."
+            elif [ "$SHA1_MATCH" = "BEDA" ]; then
+              echo "## ⚠️ SHA-1 APK BERBEDA dari yang terdaftar"
+              echo ""
+              echo "Terdaftar: \`$NORM_EXPECTED\`"
+              echo "APK ini  : \`$NORM_SHA1\`"
+              echo ""
+              echo "Artinya Google Sign-In akan gagal dengan \`DEVELOPER_ERROR\` (kode 10) pada APK ini."
+              echo "Daftarkan SHA-1 di atas pada **Google Cloud → OAuth client ID tipe Android** dan"
+              echo "**Firebase → Project settings → Your apps → SHA-1**, atau pastikan"
+              echo "\`KEYSTORE_BASE64\` berisi keystore yang benar."
+              echo ""
+              echo "::warning::SHA-1 APK BEDA dari yang terdaftar — Google Sign-In akan gagal (DEVELOPER_ERROR)."
+            else
+              echo "ℹ️ SHA-1 pembanding tidak tersedia (variable \`EXISTING_SHA1\` kosong)."
+            fi
             echo ""
             echo "Cocokkan nilai di atas dengan:"
             echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`com.miyochat.app\`)"
@@ -435,8 +500,14 @@ jobs:
             echo "---"
             echo "### Build info"
             echo "- Commit: \`${{ github.sha }}\`"
-            echo "- API: \`${{ steps.cfg.outputs.api }}\`"
-            echo "- WS: \`${{ steps.cfg.outputs.ws }}\`"
+            if [ -n "${{ steps.cfg.outputs.api }}" ]; then
+              echo "- API: \`${{ steps.cfg.outputs.api }}\`"
+              echo "- WS: \`${{ steps.cfg.outputs.ws }}\`"
+            else
+              echo "- API: **belum diisi** — APK tidak bisa login"
+              echo "- WS: **belum diisi**"
+            fi
+            echo "- SHA-1 cocok dengan terdaftar: **${{ steps.cert.outputs.sha1_match }}**"
             echo "- APK diuji di perangkat? **Belum** — Google Sign-In, FCM, scan QR, dan E2EE"
             echo "  antar-perangkat perlu uji manual (lihat docs/SETUP-CHECKLIST.md)."
           } >> "$GITHUB_STEP_SUMMARY"

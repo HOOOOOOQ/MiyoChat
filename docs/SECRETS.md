@@ -27,7 +27,7 @@ Buka: **repo → Settings → Secrets and variables → Actions → tab Secrets 
 | `KEYSTORE_PASSWORD` | dari `passwords.txt` | Ya (release) | |
 | `KEY_ALIAS` | `miyochat` | Ya (release) | |
 | `KEY_PASSWORD` | **sama persis** dengan `KEYSTORE_PASSWORD` | Ya (release) | Lihat §6 — PKCS12 memaksa ini |
-| `GOOGLE_SERVICES_JSON_BASE64` | `base64 -w0 google-services.json` | Opsional | Tanpa ini FCM tidak aktif, app tetap jalan |
+| `GOOGLE_SERVICES_JSON_BASE64` | `base64 -w0 google-services.json` | Opsional | Tanpa ini FCM tidak aktif, app tetap jalan. Package di file harus `com.miyochat.app` |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | base64 service account Firebase | Tidak | Hanya untuk **server**, bukan APK |
 
 > Tanpa `KEYSTORE_BASE64`, APK tetap dibangun tetapi ditandatangani **debug key** dan workflow
@@ -141,7 +141,9 @@ GitHub Secret/Variable
         │
         └─ GOOGLE_SERVICES_JSON_BASE64
                  └─ tools/patch_android.sh → android/app/google-services.json
-                         └─ plugin google-services (FCM)
+                         └─ settings.gradle.kts : plugin google-services 4.4.4 (apply false)
+                                 └─ app/build.gradle.kts : apply(plugin) + desugaring
+                                         └─ FCM (firebase_messaging di Flutter)
 ```
 
 Nilai yang dibakar ke APK bersifat **permanen** untuk build itu. Mengubah `API_BASE_URL`

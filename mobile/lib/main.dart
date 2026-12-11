@@ -1,19 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'config/app_config.dart';
+import 'screens/chat_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/username_screen.dart';
+import 'services/push_service.dart';
 import 'services/secure_store.dart';
 import 'state/auth_controller.dart';
 import 'state/chat_controller.dart';
 import 'state/theme_controller.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Push diinisialisasi lebih dulu agar notifikasi yang "membuka" aplikasi
+  // tidak hilang. Tidak pernah melempar: tanpa google-services.json push
+  // hanya nonaktif (lihat PushService.initialize).
+  await PushService.instance.initialize();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -22,6 +30,9 @@ void main() {
   );
   runApp(const MiyoChatApp());
 }
+
+/// Navigator global supaya notifikasi bisa membuka ruang chat dari mana pun.
+final GlobalKey<NavigatorState> miyoNavigatorKey = GlobalKey<NavigatorState>();
 
 class MiyoChatApp extends StatelessWidget {
   const MiyoChatApp({super.key});
@@ -37,6 +48,7 @@ class MiyoChatApp extends StatelessWidget {
       child: Consumer<ThemeController>(
         builder: (context, themeController, _) {
           return MaterialApp(
+            navigatorKey: miyoNavigatorKey,
             title: AppConfig.appName,
             debugShowCheckedModeBanner: false,
             theme: themeController.themeData,
@@ -62,6 +74,61 @@ class _RootScreen extends StatefulWidget {
 
 class _RootScreenState extends State<_RootScreen> {
   String? _connectedFor;
+  bool _handlingNotification = false;
+  StreamSubscription<String>? _pushOpenSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // Notifikasi yang diketuk SAAT aplikasi sudah berjalan (foreground/background)
+    // tidak lewat getInitialMessage — stream ini yang menanganinya.
+    _pushOpenSub = PushService.instance.onOpenConversation.listen((conversationId) {
+      _openConversation(conversationId);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pushOpenSub?.cancel();
+    super.dispose();
+  }
+
+  /// Buka ruang chat bila aplikasi dibuka lewat ketukan notifikasi.
+  /// Dijalankan HANYA setelah status signedIn, supaya tidak mendorong
+  /// layar login ke tumpukan navigasi yang belum siap.
+  Future<void> _openFromNotification() async {
+    final conversationId = PushService.instance.takePendingConversation();
+    if (conversationId == null) return;
+    await _openConversation(conversationId);
+  }
+
+  /// Dorong ruang chat. Aman dipanggil berulang: ketukan notifikasi saat
+  /// aplikasi sudah menampilkan chat yang sama tidak menumpuk layar.
+  Future<void> _openConversation(String conversationId) async {
+    // Jangan membuka chat bila pengguna belum login: layar itu butuh sesi
+    // dan akan gagal memuat pesan. Notifikasi memang tidak dikirim server ke
+    // perangkat yang logout, ini hanya jaring pengaman.
+    if (!mounted || context.read<AuthController>().status != AuthStatus.signedIn) {
+      return;
+    }
+    if (_handlingNotification) return;
+    _handlingNotification = true;
+    try {
+      final navigator = miyoNavigatorKey.currentState;
+      if (navigator == null) {
+        // Navigator belum siap — JANGAN hapus ID-nya. Biarkan tetap pending
+        // supaya _openFromNotification membukanya setelah sesi siap.
+        return;
+      }
+      await navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(conversationId: conversationId),
+        ),
+      );
+    } finally {
+      _handlingNotification = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +144,9 @@ class _RootScreenState extends State<_RootScreen> {
         if (token == null) return;
         if (!mounted) return;
         await context.read<ChatController>().start(userId: auth.user!.id, token: token);
+        // Baru setelah sesi + realtime siap: buka chat dari notifikasi (bila ada).
+        if (!mounted) return;
+        await _openFromNotification();
       });
     }
 

@@ -175,10 +175,33 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
    UPLOAD_DIR=/home/container/uploads
    FIREBASE_SERVICE_ACCOUNT_BASE64=<opsional>
    ```
-5. Jalankan **Install** (npm install) lalu **Start**. Cek Console: `MiyoChat API listening…`.
-6. Pasang reverse proxy TLS (Cloudflare / Nginx) ke port server, dengan dukungan **WebSocket
+5. **Cara utama: biarkan GitHub Actions yang deploy.** Isi 6 secret berikut, lalu jalankan
+   workflow **Deploy Server** (Actions → Deploy Server → Run workflow):
+
+   | Secret | Isi |
+   |---|---|
+   | `MONGODB_URI` | connection string Atlas |
+   | `JWT_SECRET` | ≥ 32 karakter acak |
+   | `GOOGLE_CLIENT_ID` | Web client ID dari langkah 3 |
+   | `PTERO_PANEL_URL` | `https://panel.domain-anda.com` (tanpa `/api`) |
+   | `PTERO_API_KEY` | **Client API key** dari panel: Account → API Credentials |
+   | `PTERO_SERVER_ID` | ID server (angka) di URL panel, mis. `/server/1` → `1` |
+
+   Workflow akan: tes → susun `.env` → unggah kode sebagai satu arsip → `npm ci --omit=dev`
+   → restart → (bila `API_BASE_URL` diisi) cek `/api/health`.
+   `.env` di server **tidak** memuat `PORT` — panel yang menyuntikkan port.
+
+6. **Cara manual** (bila API panel tidak bisa dipakai): buat arsip `server/` tanpa
+   `node_modules`/`.env`, unggah lewat **File Manager → Upload**, klik kanan → **Unarchive**,
+   lalu buat berkas `.env` lewat File Manager. Kerangka `.env` dan langkah lengkapnya ada di
+   [DEPLOYMENT.md](DEPLOYMENT.md) (§ Deploy manual lewat panel). **Jangan** hapus `uploads/`.
+7. Jalankan **Start**. Cek Console: `MiyoChat API listening on http://0.0.0.0:<port>`.
+8. Pasang reverse proxy TLS (Cloudflare / Nginx) ke port server, dengan dukungan **WebSocket
    upgrade** untuk `/ws`. Lihat [DEPLOYMENT.md](DEPLOYMENT.md).
-7. Uji di browser HP: `https://api.domain-anda.com/api/health`.
+   > Aplikasi Android **release menolak `http://` dan `ws://`**. Tanpa HTTPS, APK tidak bisa
+   > login. Lihat § HTTPS di DEPLOYMENT.md untuk dua pilihan (Cloudflare Tunnel atau
+   > domain + reverse proxy).
+9. Uji di browser HP: `https://api.domain-anda.com/api/health` → harus `{"ok":true,...}`.
 
 ---
 
@@ -216,6 +239,7 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 | `API_BASE_URL` | `https://api.domain-anda.com/api` |
 | `WS_BASE_URL` | `wss://api.domain-anda.com/ws` |
 | `GOOGLE_WEB_CLIENT_ID` | `…apps.googleusercontent.com` (tipe **Web**) |
+| `EXISTING_SHA1` (opsional) | SHA-1 tanda tangan APK yang terdaftar di Firebase; dipakai Summary untuk membandingkan. Default sudah diisi di workflow |
 
 > Workflow membaca **Secrets lebih dulu, lalu Variables** — isi salah satu saja sudah cukup.
 > `WS_BASE_URL` diturunkan otomatis dari `API_BASE_URL` bila kosong.
