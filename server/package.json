@@ -7,7 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node scripts/prestart.mjs && node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "NODE_ENV=test node --test test/*.test.js",
     "test:watch": "NODE_ENV=test node --test --watch test/*.test.js",
