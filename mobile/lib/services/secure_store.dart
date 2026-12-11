@@ -18,6 +18,9 @@ class SecureStore {
   static const _kDeviceId = 'miyochat.device_id';
   static const _kIdentity = 'miyochat.e2ee_identity';
   static const _kTheme = 'miyochat.theme_id';
+  // Token FCM terakhir yang sudah dikirim ke server. Disimpan agar logout
+  // menghapus token yang PERSIS sama (bukan menebak).
+  static const _kPushToken = 'miyochat.push_token';
 
   Future<void> saveSession({
     required String accessToken,
@@ -63,4 +66,8 @@ class SecureStore {
 
   Future<String?> readTheme() => _storage.read(key: _kTheme);
   Future<void> saveTheme(String id) => _storage.write(key: _kTheme, value: id);
+
+  Future<String?> readPushToken() => _storage.read(key: _kPushToken);
+  Future<void> savePushToken(String token) => _storage.write(key: _kPushToken, value: token);
+  Future<void> clearPushToken() => _storage.delete(key: _kPushToken);
 }

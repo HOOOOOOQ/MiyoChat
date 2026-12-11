@@ -111,6 +111,64 @@ di job summary dan mencetak SHA-1 debug-nya.
 | Login berhasil di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan **keduanya** (debug & release) atau pakai keystore release saja |
 | Push tidak masuk | `google-services.json` tidak ada / package beda | Secret `GOOGLE_SERVICES_JSON_BASE64`; package harus `com.miyochat.app` |
 
+## Push notification (FCM)
+
+MiyoChat memakai FCM untuk memberi tahu ada pesan baru saat aplikasi **tidak** sedang dibuka.
+Isi notifikasi sengaja generik ("Pesan baru") karena server tidak bisa membaca pesan — kunci
+E2EE hanya ada di perangkat.
+
+### Yang perlu disiapkan
+
+1. **Firebase project** dengan package Android `com.miyochat.app`
+   (harus sama dengan `applicationId` di `mobile/pubspec.yaml` — kalau beda, FCM diam saja).
+2. Unduh `google-services.json` dari Firebase Console.
+3. Simpan sebagai secret `GOOGLE_SERVICES_JSON_BASE64`:
+   ```bash
+   base64 -w0 google-services.json | gh secret set GOOGLE_SERVICES_JSON_BASE64
+   ```
+   macOS: `base64 -i google-services.json | gh secret set GOOGLE_SERVICES_JSON_BASE64`
+4. Untuk server (mengirim notifikasi), isi `FIREBASE_SERVICE_ACCOUNT_BASE64` — lihat
+   `docs/SECRETS.md`.
+
+**Jangan pernah commit `google-services.json`.** File itu hanya dipasang saat build.
+
+### Perilaku build
+
+| Kondisi | Akibat |
+|---|---|
+| Secret diisi | `google-services.json` ditulis ke `mobile/android/app/`, plugin di-apply, FCM aktif |
+| Secret kosong, file ada lokal | File dipakai apa adanya (build lokal bisa menguji push) |
+| Tidak ada file sama sekali | Plugin **tidak** di-apply, push nonaktif, aplikasi tetap jalan normal |
+
+Skrip `tools/patch_android.sh` menangani ketiga kondisi itu. Plugin dideklarasikan **satu kali**
+di `settings.gradle.kts` (`id("com.google.gms.google-services") version "4.4.4" apply false`) lalu
+di-apply di `app/build.gradle.kts` tanpa versi. Tidak ada `firebase-bom` dan tidak ada
+`firebase-analytics`: keduanya menambah ukuran APK tanpa dipakai.
+
+`flutter_local_notifications` membutuhkan **core library desugaring**; skrip menambahkan
+`isCoreLibraryDesugaringEnabled = true` dan `coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")`.
+Tanpa itu build gagal di tahap `checkDebugAarMetadata`.
+
+### Alur di aplikasi
+
+| Momen | Yang terjadi |
+|---|---|
+| Setelah login | Izin `POST_NOTIFICATIONS` diminta (Android 13+), token FCM dikirim ke `POST /devices/push-token` |
+| Token berubah | Listener `onTokenRefresh` menyimpan token baru lalu mengirim ulang ke server |
+| Logout | `DELETE /devices/push-token` → token lokal dihapus → `deleteToken()` |
+| Aplikasi terbuka | FCM tidak menampilkan apa pun sendiri; aplikasi menampilkan notifikasi lokal di channel `miyochat_messages` |
+| Notifikasi diketuk | Aplikasi membuka ruang chat dari `data.conversationId` (cold start maupun background) |
+
+### Troubleshooting
+
+| Gejala | Penyebab umum | Solusi |
+|---|---|---|
+| Tidak ada notifikasi saat app tertutup | Server tidak punya service account | Isi `FIREBASE_SERVICE_ACCOUNT_BASE64` |
+| Notifikasi masuk tapi tidak membuka chat | Payload tanpa `data.conversationId` | Periksa `server/src/push.js` |
+| Build gagal `requires core library desugaring` | `patch_android.sh` tidak dijalankan | Jalankan skrip sebelum `flutter build` |
+| Build gagal `plugin already on the classpath` | Versi plugin ditulis di dua tempat | Biarkan hanya di `settings.gradle.kts` |
+| Muncul notifikasi dari akun lain | Token lama belum dihapus | Logout, lalu login ulang |
+
 ## Play Store (opsional)
 
 - Gunakan **Play App Signing**: Google menyimpan kunci upload Anda dan menandatangani ulang APK.

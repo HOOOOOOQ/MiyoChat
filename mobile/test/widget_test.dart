@@ -4,6 +4,7 @@ import 'package:miyochat/themes/theme_catalog.dart';
 import 'package:miyochat/widgets/miyo_logo.dart';
 import 'package:miyochat/widgets/status_ticks.dart';
 import 'package:miyochat/models/models.dart';
+import 'package:miyochat/services/push_service.dart';
 
 // Tes Flutter yang tidak memerlukan jaringan/Google Services.
 // Dijalankan di CI (flutter test) sebelum membangun APK.
@@ -66,6 +67,34 @@ void main() {
         MessageStatus.read,
       );
       expect(base.copyWith(failed: true).statusFor('me'), MessageStatus.failed);
+    });
+  });
+
+  group('Push tanpa Firebase (lingkungan tes)', () {
+    // Kontrak penting: build tanpa google-services.json harus tetap jalan.
+    // Di lingkungan tes tidak ada Firebase, jadi PushService wajib bersikap
+    // seperti perangkat tanpa konfigurasi: nonaktif, bukan melempar error.
+    test('initialize tidak melempar dan menandai push nonaktif', () async {
+      await PushService.instance.initialize();
+      expect(PushService.instance.available, isFalse);
+    });
+
+    test('registerForUser / unregister aman saat push nonaktif', () async {
+      await expectLater(PushService.instance.registerForUser(), completes);
+      // Tidak ada token tersimpan, jadi unregister langsung selesai.
+      await expectLater(PushService.instance.unregister(), completes);
+    });
+
+    test('takePendingConversation kosong -> null, dan sekali pakai', () async {
+      expect(PushService.instance.takePendingConversation(), isNull);
+    });
+
+    test('requestPermission mengembalikan false tanpa Firebase', () async {
+      expect(await PushService.instance.requestPermission(), isFalse);
+    });
+
+    test('channel id konsisten dengan patch_android.sh', () {
+      expect(PushService.channelId, 'miyochat_messages');
     });
   });
 

@@ -52,7 +52,9 @@ patch_gradle() {
   local file="$1"
   [ -f "$file" ] || return 0
   python3 - "$file" "$APP_ID" "$MIN_SDK" "$MARKER" "$APP_DIR" "$COMPILE_SDK" "$TARGET_SDK" "$NDK_VERSION" <<'PY'
-import sys, re, pathlib
+import re
+import sys
+import pathlib
 
 path, app_id, min_sdk, marker, app_dir, compile_sdk, target_sdk, ndk_version = sys.argv[1:9]
 p = pathlib.Path(path)
@@ -60,15 +62,23 @@ src = p.read_text()
 kts = path.endswith('.kts')
 has_google_services = pathlib.Path(app_dir, 'google-services.json').exists()
 
-# Hapus blok lama (idempoten) agar konfigurasi selalu mengikuti env terbaru.
-src = re.sub(rf"\n// >>> {marker}.*?// <<< {marker}\n", "\n", src, flags=re.S)
+# Hapus hasil patch sebelumnya (idempoten).
+# Marker bisa berindentasi (disisipkan di dalam blok android { }). Tanpa
+# toleransi indentasi, patch lama tidak pernah dibersihkan dan hasilnya
+# menumpuk (dua blok signingConfigs, dua apply plugin) setiap kali dijalankan.
+src = re.sub(
+    rf"\n[ \t]*// >>> {marker}.*?// <<< {marker}[ \t]*\n?",
+    "\n",
+    src,
+    flags=re.S,
+)
+# Patch lama yang dihapus meninggalkan baris kosong berderet; rapikan agar
+# file hasil patch tetap enak dibaca dan diff-nya stabil.
+src = re.sub(r"\n{3,}", "\n\n", src)
 
 # ---------------------------------------------------------------------------
-# SDK diubah PER BARIS di blok `android { }` asli — bukan dengan menambah blok
-# `android { }` kedua (dua blok saling menimpa defaultConfig/buildTypes).
-# Dua gaya template didukung:
-#   lama : compileSdkVersion flutter.compileSdkVersion
-#   baru : compileSdk = flutter.compileSdkVersion   (juga di Groovy modern)
+# 1. SDK: ubah nilai di TEMPAT (hanya baris yang diawali nama kunci).
+#    Dua blok `android {}` akan saling menimpa defaultConfig/buildTypes.
 # ---------------------------------------------------------------------------
 SDK_TARGETS = [
     (("compileSdkVersion", "compileSdk"), str(compile_sdk)),
@@ -76,34 +86,26 @@ SDK_TARGETS = [
     (("minSdkVersion", "minSdk"), str(min_sdk)),
 ]
 
-lines = src.split("\n")
+out = []
 changed = {}
-
-
-def rewrite_sdk_lines(lines):
-    out = []
-    for line in lines:
-        stripped = line.strip()
-        indent = line[: len(line) - len(line.lstrip())]
-        replaced = False
-        for keys, value in SDK_TARGETS:
-            for key in keys:
-                # Hanya baris yang DIAWALI nama kunci (mis. `compileSdk = ...`).
-                if re.match(rf"^{key}\b\s*(=|\s)\s*[^\n]*$", stripped):
-                    out.append(f"{indent}{key} = {value}" if kts else f"{indent}{key} {value}")
-                    changed[key] = changed.get(key, 0) + 1
-                    replaced = True
-                    break
-            if replaced:
+for line in src.split("\n"):
+    stripped = line.strip()
+    indent = line[: len(line) - len(line.lstrip())]
+    for keys, value in SDK_TARGETS:
+        hit = False
+        for key in keys:
+            if re.match(rf"^{key}\b\s*(=|\s)\s*[^\n]*$", stripped):
+                out.append(f"{indent}{key} = {value}" if kts else f"{indent}{key} {value}")
+                changed[key] = changed.get(key, 0) + 1
+                hit = True
                 break
-        if not replaced:
-            out.append(line)
-    return out
+        if hit:
+            break
+    else:
+        out.append(line)
+src = "\n".join(out)
 
-
-src = "\n".join(rewrite_sdk_lines(lines))
-
-# ndkVersion: samakan dengan permintaan plugin (bila NDK_VERSION diisi).
+# ndkVersion
 if ndk_version:
     src = re.sub(
         r"(?m)^(\s*)ndkVersion\s*=?\s*[^\n]+",
@@ -113,7 +115,7 @@ if ndk_version:
         count=1,
     )
 
-# applicationId: juga hanya pada baris yang diawali applicationId.
+# applicationId
 src = re.sub(
     r'(?m)^(\s*)applicationId\s*(=|)\s*"[^"]*"',
     (lambda m: f'{m.group(1)}applicationId = "{app_id}"') if kts
@@ -122,87 +124,163 @@ src = re.sub(
     count=1,
 )
 
+
+def find_block(text, name, start=0):
+    """(open_idx, close_idx) blok `name { }` pertama, atau None."""
+    m = re.search(rf"(?<![\w.]){name}\s*\{{", text[start:])
+    if not m:
+        return None
+    open_idx = start + m.end() - 1
+    depth = 0
+    for i in range(open_idx, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return open_idx, i
+    return None
+
+
 # ---------------------------------------------------------------------------
-# Signing: hanya ditambahkan bila blok signingConfigs belum ada.
+# 2. Signing: sisipkan `signingConfigs { }` KE DALAM blok android { } yang
+#    sudah ada. Jangan membuat blok android kedua (akan menimpa setelan
+#    Flutter seperti ndkVersion & compileOptions).
 # ---------------------------------------------------------------------------
-if "signingConfigs" not in src:
+has_signing_block = re.search(r"(?<![\w.])signingConfigs\s*\{", src) is not None
+android_block = find_block(src, "android")
+
+if not has_signing_block and android_block:
+    open_idx = android_block[0]
+    indent = "    "
     if kts:
-        block = f"""
-// >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
-import java.util.Properties
-import java.io.FileInputStream
-
-val miyoKeyProps = Properties()
-val miyoKeyFile = rootProject.file("key.properties")
-if (miyoKeyFile.exists()) {{
-    miyoKeyProps.load(FileInputStream(miyoKeyFile))
-}}
-
-android {{
-    signingConfigs {{
-        // Guard: bila key.properties tidak ada, build tetap memakai debug
-        // signing (APK terbentuk, hanya belum siap rilis).
-        create("release") {{
-            if (miyoKeyFile.exists()) {{
-                keyAlias = miyoKeyProps["keyAlias"] as String
-                keyPassword = miyoKeyProps["keyPassword"] as String
-                storeFile = file(miyoKeyProps["storeFile"] as String)
-                storePassword = miyoKeyProps["storePassword"] as String
-            }}
-        }}
-    }}
-    buildTypes {{
-        getByName("release") {{
-            if (miyoKeyFile.exists()) {{
-                signingConfig = signingConfigs.getByName("release")
-            }}
-            isMinifyEnabled = false
-            isShrinkResources = false
-        }}
-    }}
-}}
-// <<< {marker}
-"""
-        if has_google_services:
-            block += 'apply(plugin = "com.google.gms.google-services")\n'
+        inject = (
+            f"\n{indent}// >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)\n"
+            f"{indent}signingConfigs {{\n"
+            f"{indent}    // key.properties dibuat oleh CI dari secrets; bila tidak ada,\n"
+            f"{indent}    // APK tetap dibangun memakai debug signing (hanya untuk uji).\n"
+            f"{indent}    create(\"release\") {{\n"
+            f"{indent}        // Nama variabel sengaja bukan `file`: di dalam blok ini\n"
+            f"{indent}        // `file` adalah fungsi Project, menutupinya membuat kompilasi gagal.\n"
+            f"{indent}        val propsFile = rootProject.file(\"key.properties\")\n"
+            f"{indent}        if (propsFile.exists()) {{\n"
+            f"{indent}            val props = java.util.Properties()\n"
+            f"{indent}            props.load(java.io.FileInputStream(propsFile))\n"
+            f"{indent}            keyAlias = props[\"keyAlias\"] as String\n"
+            f"{indent}            keyPassword = props[\"keyPassword\"] as String\n"
+            f"{indent}            storeFile = file(props[\"storeFile\"] as String)\n"
+            f"{indent}            storePassword = props[\"storePassword\"] as String\n"
+            f"{indent}        }}\n"
+            f"{indent}    }}\n"
+            f"{indent}}}\n"
+            f"{indent}// <<< {marker}\n"
+        )
     else:
-        block = f"""
-// >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)
-def miyoKeyFile = rootProject.file("key.properties")
-def miyoKeyProps = new Properties()
-if (miyoKeyFile.exists()) {{
-    miyoKeyProps.load(new FileInputStream(miyoKeyFile))
-}}
+        inject = (
+            f"\n{indent}// >>> {marker} (dibuat otomatis oleh tools/patch_android.sh — jangan edit manual)\n"
+            f"{indent}signingConfigs {{\n"
+            f"{indent}    create(\"release\") {{\n"
+            f"{indent}        def propsFile = rootProject.file(\"key.properties\")\n"
+            f"{indent}        if (propsFile.exists()) {{\n"
+            f"{indent}            def props = new Properties()\n"
+            f"{indent}            props.load(new FileInputStream(propsFile))\n"
+            f"{indent}            keyAlias props[\"keyAlias\"]\n"
+            f"{indent}            keyPassword props[\"keyPassword\"]\n"
+            f"{indent}            storeFile file(props[\"storeFile\"])\n"
+            f"{indent}            storePassword props[\"storePassword\"]\n"
+            f"{indent}        }}\n"
+            f"{indent}    }}\n"
+            f"{indent}}}\n"
+            f"{indent}// <<< {marker}\n"
+        )
+    src = src[: open_idx + 1] + inject + src[open_idx + 1 :]
 
-android {{
-    signingConfigs {{
-        create("release") {{
-            if (miyoKeyFile.exists()) {{
-                keyAlias miyoKeyProps["keyAlias"]
-                keyPassword miyoKeyProps["keyPassword"]
-                storeFile file(miyoKeyProps["storeFile"])
-                storePassword miyoKeyProps["storePassword"]
-            }}
-        }}
-    }}
-    buildTypes {{
-        release {{
-            if (miyoKeyFile.exists()) {{
-                signingConfig signingConfigs.release
-            }}
-            minifyEnabled false
-            shrinkResources false
-        }}
-    }}
-}}
-// <<< {marker}
-"""
-        if has_google_services:
-            block += 'apply plugin: "com.google.gms.google-services"\n'
-    src = src.rstrip() + "\n" + block
+# ---------------------------------------------------------------------------
+# 3. buildTypes: pakai signing release bila key.properties ada, jika tidak
+#    tetap debug. Hanya menyentuh baris signingConfig yang sudah ada.
+# ---------------------------------------------------------------------------
+if kts:
+    src = re.sub(
+        r'(?m)^(\s*)signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)\s*$',
+        lambda m: f'{m.group(1)}signingConfig = if (rootProject.file("key.properties").exists()) '
+                  f'signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+        src,
+        count=1,
+    )
+else:
+    # Groovy tidak boleh memakai `signingConfigs.release` tanpa key.properties:
+    # SigningConfig tanpa storeFile membuat assembleRelease gagal.
+    src = re.sub(
+        r"(?m)^(\s*)signingConfig\s+(signingConfigs\.debug|signingConfigs\.getByName\(.debug.\))\s*$",
+        lambda m: f'{m.group(1)}signingConfig rootProject.file("key.properties").exists() '
+                  f'? signingConfigs.release : signingConfigs.debug',
+        src,
+        count=1,
+    )
+
+# ---------------------------------------------------------------------------
+# 4. Core library desugaring. flutter_local_notifications v18 memakai API
+#    java.time yang butuh desugaring di minSdk < 26. Tanpa ini build GAGAL
+#    dengan pesan "Dependency ':flutter_local_notifications' requires core
+#    library desugaring to be enabled". Dependensi hanya ditambah sekali.
+# ---------------------------------------------------------------------------
+DESUGAR_DEP = "com.android.tools:desugar_jdk_libs:2.1.4"
+
+compile_opts = find_block(src, "compileOptions")
+if not compile_opts and android_block:
+    # Template tanpa blok compileOptions (mis. proyek Groovy lama): buat baru
+    # di dalam android { } supaya desugaring tetap bisa diaktifkan.
+    opts = (
+        "\n    compileOptions {\n"
+        "        sourceCompatibility = JavaVersion.VERSION_17\n"
+        "        targetCompatibility = JavaVersion.VERSION_17\n"
+        "        isCoreLibraryDesugaringEnabled = true\n"
+        "    }\n"
+        if kts else
+        "\n    compileOptions {\n"
+        "        sourceCompatibility JavaVersion.VERSION_1_8\n"
+        "        targetCompatibility JavaVersion.VERSION_1_8\n"
+        "        coreLibraryDesugaringEnabled true\n"
+        "    }\n"
+    )
+    src = src[: android_block[0] + 1] + opts + src[android_block[0] + 1 :]
+    compile_opts = find_block(src, "compileOptions")
+
+if compile_opts:
+    opts_open, opts_close = compile_opts
+    opts_body = src[opts_open:opts_close]
+    if "coreLibraryDesugaringEnabled" not in opts_body and "isCoreLibraryDesugaringEnabled" not in opts_body:
+        line = (
+            '        isCoreLibraryDesugaringEnabled = true\n'
+            if kts else
+            '        coreLibraryDesugaringEnabled true\n'
+        )
+        src = src[: opts_open + 1] + "\n" + line + src[opts_open + 1 :]
+
+if DESUGAR_DEP not in src:
+    dep = (
+        f'    coreLibraryDesugaring("{DESUGAR_DEP}")\n'
+        if kts else
+        f"    coreLibraryDesugaring '{DESUGAR_DEP}'\n"
+    )
+    deps = find_block(src, "dependencies")
+    if deps:
+        deps_open, _ = deps
+        src = src[: deps_open + 1] + "\n" + dep + src[deps_open + 1 :]
+    else:
+        src = src.rstrip() + "\n\ndependencies {\n" + dep + "}\n"
+
+# ---------------------------------------------------------------------------
+# 5. Plugin google-services: apply bila file JSON ada dan belum di-apply.
+# ---------------------------------------------------------------------------
+if has_google_services and "com.google.gms.google-services" not in src:
+    if kts:
+        src = src.rstrip() + '\n\napply(plugin = "com.google.gms.google-services")\n'
+    else:
+        src = src.rstrip() + '\n\napply plugin: "com.google.gms.google-services"\n'
 
 p.write_text(src)
-print(f"patched {path} (sdk diganti: {changed or 'TIDAK ADA — periksa template'})")
+print(f"patched {path} (sdk: {changed or 'TIDAK ADA — periksa template'})")
 PY
 }
 
@@ -210,10 +288,11 @@ PY
 patch_root_gradle() {
   local file="$1"
   [ -f "$file" ] || return 0
-  python3 - "$file" "$MARKER" "$APP_DIR/google-services.json" <<'PY'
+  python3 - "$file" "$MARKER" "$APP_DIR/google-services.json" "$GOOGLE_SERVICES_VERSION" \
+    "$ANDROID_DIR/settings.gradle.kts" "$ANDROID_DIR/settings.gradle" <<'PY'
 import re, sys, pathlib
 
-path, marker, gs_path = sys.argv[1:4]
+path, marker, gs_path, gsv, *settings_paths = sys.argv[1:]
 p = pathlib.Path(path)
 src = p.read_text()
 kts = path.endswith(".kts")
@@ -231,6 +310,19 @@ if not pathlib.Path(gs_path).exists():
     p.write_text(src)
     sys.exit(0)
 
+# Plugin sudah dideklarasikan di settings.gradle `plugins {}`? Maka JANGAN
+# menambah classpath di sini: Gradle menolak plugin yang muncul di classpath
+# sekaligus di plugins DSL ("plugin request ... must not include a version"
+# / "already on the classpath with an unknown version"). Satu deklarasi saja.
+for sp in settings_paths:
+    if not sp or not pathlib.Path(sp).exists():
+        continue
+    settings_src = pathlib.Path(sp).read_text()
+    if re.search(r"com\.google\.gms\.google-services", settings_src):
+        p.write_text(src)
+        print(f"skip {path} (plugin dideklarasikan di {pathlib.Path(sp).name})")
+        sys.exit(0)
+
 # Sudah ada classpath google-services (mis. ditambahkan manual)? Jangan gandakan.
 if re.search(r"com\.google\.gms:google-services", src):
     p.write_text(src)
@@ -238,9 +330,9 @@ if re.search(r"com\.google\.gms:google-services", src):
     sys.exit(0)
 
 dep_line = (
-    '        classpath("com.google.gms:google-services:4.4.2") '
+    f'        classpath("com.google.gms:google-services:{gsv}") '
     if kts else
-    "        classpath 'com.google.gms:google-services:4.4.2' "
+    f"        classpath 'com.google.gms:google-services:{gsv}' "
 ) + line_note
 
 
@@ -285,7 +377,7 @@ if kts:
     block = f"""// >>> {marker}-root
 buildscript {{
     dependencies {{
-        classpath("com.google.gms:google-services:4.4.2")
+        classpath("com.google.gms:google-services:{gsv}")
     }}
 }}
 // <<< {marker}-root
@@ -298,7 +390,7 @@ else:
 // >>> {marker}-root
 buildscript {{
     dependencies {{
-        classpath 'com.google.gms:google-services:4.4.2'
+        classpath 'com.google.gms:google-services:{gsv}'
     }}
 }}
 // <<< {marker}-root
@@ -339,6 +431,10 @@ PY
 # -----------------------------------------------------------------------------
 KOTLIN_VERSION="${KOTLIN_VERSION:-2.1.0}"   # mobile_scanner 6.x butuh ≥2.1
 AGP_VERSION="${AGP_VERSION:-8.7.3}"   # cocok dengan Gradle wrapper Flutter stable
+# Plugin google-services: 4.4.4 adalah rilis stabil terakhir yang
+# didokumentasikan Google untuk AGP 8.7.x (4.5.0 butuh AGP lebih baru).
+# Catatan: "4.6.0" TIDAK ada di Maven — build akan gagal resolve.
+GOOGLE_SERVICES_VERSION="${GOOGLE_SERVICES_VERSION:-4.4.4}"
 
 patch_kotlin_version() {
   python3 - "$ANDROID_DIR" "$KOTLIN_VERSION" "$AGP_VERSION" <<'PYEOF'
@@ -393,6 +489,84 @@ print("Kotlin %s, AGP %s" % (kotlin_version, agp_version))
 PYEOF
 }
 
+# -----------------------------------------------------------------------------
+# Plugin Google Services — SATU-SATUNYA tempat versi dideklarasikan.
+#
+# Aturan Gradle: sebuah plugin tidak boleh punya `version` di dua tempat
+# (settings.gradle DAN build.gradle module) → error
+#   "plugin request for plugin already on the classpath must not include a version".
+#
+# Karena itu, untuk template plugins-DSL modern:
+#   settings.gradle.kts : id("com.google.gms.google-services") version "4.4.4" apply false
+#   app/build.gradle.kts: apply(plugin = "com.google.gms.google-services")   ← tanpa versi
+#
+# Template lama (buildscript classpath) ditangani patch_root_gradle.
+# Tidak ada firebase-bom: notifikasi hanya butuh firebase-messaging yang sudah
+# dibawa plugin Flutter; BOM akan menambah ~2 MB tanpa dipakai.
+# -----------------------------------------------------------------------------
+patch_google_services_plugin() {
+  local gs="$APP_DIR/google-services.json"
+  if [ ! -f "$gs" ]; then
+    return 0   # tanpa file, plugin tidak berguna
+  fi
+
+  python3 - "$ANDROID_DIR" "$GOOGLE_SERVICES_VERSION" "$MARKER" <<'PYEOF'
+import pathlib
+import re
+import sys
+
+android_dir = pathlib.Path(sys.argv[1])
+version = sys.argv[2]
+marker = sys.argv[3]
+
+PLUGIN = "com.google.gms.google-services"
+
+for name in ("settings.gradle.kts", "settings.gradle"):
+    path = android_dir / name
+    if not path.exists():
+        continue
+    src = path.read_text()
+    kts = name.endswith(".kts")
+
+    # Sudah dideklarasikan (versi apa pun)? Jangan gandakan.
+    if PLUGIN in src:
+        print(f"[android] {name}: plugin google-services sudah dideklarasikan")
+        break
+
+    # Cari blok plugins { } di settings.gradle → deklarasi versi di sana.
+    match = re.search(r"(?<![\w.])plugins\s*\{", src)
+    if not match:
+        print(f"[android] {name}: blok plugins{{}} tidak ada — dilewati")
+        break
+
+    close = match.end() - 1
+    depth = 0
+    end = None
+    for i in range(close, len(src)):
+        if src[i] == "{":
+            depth += 1
+        elif src[i] == "}":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+    if end is None:
+        print(f"[android] {name}: blok plugins{{}} tidak seimbang — dilewati")
+        break
+
+    # Baris deklarasi mengikuti gaya file (Kotlin DSL pakai id("...")).
+    if kts:
+        line = f'    id("{PLUGIN}") version "{version}" apply false\n'
+    else:
+        line = f'    id "{PLUGIN}" version "{version}" apply false\n'
+
+    src = src[:close + 1] + "\n" + line + src[close + 1:]
+    path.write_text(src)
+    print(f"[android] {name}: plugin google-services {version} dideklarasikan")
+    break
+PYEOF
+}
+
 patch_kotlin_version
 
 # -----------------------------------------------------------------------------
@@ -434,6 +608,9 @@ PYEOF
 }
 
 patch_gradle_wrapper
+
+# Plugin google-services harus dideklarasikan SEBELUM app/build.gradle di-apply.
+patch_google_services_plugin
 
 if [ -f "$APP_DIR/build.gradle.kts" ]; then
   patch_gradle "$APP_DIR/build.gradle.kts"
@@ -592,39 +769,74 @@ fi
 # -----------------------------------------------------------------------------
 # 6. google-services.json dari secret base64 (opsional).
 # -----------------------------------------------------------------------------
+# Tiga kemungkinan, dan ketiganya TIDAK boleh membuat build gagal:
+#   a. secret diisi           → tulis file, apply plugin (FCM aktif)
+#   b. secret kosong + file ada (mis. dipasang manual) → pakai file itu
+#   c. tidak ada file sama sekali → bersihkan sisa patch, push nonaktif
+# Catatan: file JSON TIDAK pernah di-commit; hanya dipasang saat build.
+# -----------------------------------------------------------------------------
 if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
-  echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > "$ANDROID_DIR/app/google-services.json"
-  if ! grep -q '"package_name"' "$ANDROID_DIR/app/google-services.json"; then
+  if ! printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > "$ANDROID_DIR/app/google-services.json" 2>/dev/null; then
+    warn "GOOGLE_SERVICES_JSON_BASE64 tidak bisa di-decode — FCM dinonaktifkan"
+    rm -f "$ANDROID_DIR/app/google-services.json"
+  elif ! grep -q '"package_name"' "$ANDROID_DIR/app/google-services.json"; then
     warn "google-services.json terlihat tidak valid — FCM mungkin gagal diinisialisasi"
+  else
+    log "google-services.json dipasang dari secret"
   fi
-  log "google-services.json dipasang"
-  patch_gradle "$APP_DIR/build.gradle.kts" 2>/dev/null || true
-  patch_gradle "$APP_DIR/build.gradle" 2>/dev/null || true
-  patch_root_gradle "$ANDROID_DIR/build.gradle.kts" 2>/dev/null || true
-  patch_root_gradle "$ANDROID_DIR/build.gradle" 2>/dev/null || true
-  normalize_kts_imports "$APP_DIR/build.gradle.kts"
+elif [ -f "$ANDROID_DIR/app/google-services.json" ]; then
+  warn "GOOGLE_SERVICES_JSON_BASE64 kosong — memakai google-services.json yang sudah ada"
+fi
+
+if [ -f "$ANDROID_DIR/app/google-services.json" ]; then
+  # FCM aktif: pastikan plugin dideklarasikan sekali (settings) dan di-apply.
+  patch_google_services_plugin
+  patch_gradle "$APP_DIR/build.gradle.kts"
+  patch_gradle "$APP_DIR/build.gradle"
+  patch_root_gradle "$ANDROID_DIR/build.gradle.kts"
+  patch_root_gradle "$ANDROID_DIR/build.gradle"
   normalize_kts_imports "$ANDROID_DIR/build.gradle.kts"
-else
-  # Tanpa google-services.json: bersihkan sisa patch FCM dari run sebelumnya
-  # agar build tidak gagal karena plugin tanpa file konfigurasi.
-  # Hapus dulu file JSON-nya supaya patch_root_gradle ikut membersihkan classpath.
-  rm -f "$ANDROID_DIR/app/google-services.json"
-  for f in "$APP_DIR/build.gradle.kts" "$APP_DIR/build.gradle"; do
-    [ -f "$f" ] || continue
-    python3 - "$f" <<'CLEANPY'
+  log "selesai. applicationId=$APP_ID minSdk=$MIN_SDK deep-link=miyochat://link (FCM aktif)"
+  exit 0
+fi
+
+# FCM nonaktif: bersihkan sisa patch dari build sebelumnya supaya tidak ada
+# `apply plugin` tanpa file konfigurasi (Gradle akan gagal keras).
+log "tanpa google-services.json — push notification nonaktif (aplikasi tetap jalan)"
+for f in "$APP_DIR/build.gradle.kts" "$APP_DIR/build.gradle"; do
+  [ -f "$f" ] || continue
+  python3 - "$f" <<'CLEANPY'
 import re, sys, pathlib
 
 p = pathlib.Path(sys.argv[1])
 src = p.read_text()
 src = re.sub(r'\n?apply\(plugin = "com\.google\.gms\.google-services"\)\n', "\n", src)
-src = re.sub(r"\n?apply plugin: 'com\.google\.gms\.google-services'\n", "\n", src)
+src = re.sub(r"\n?apply plugin: [\"']com\.google\.gms\.google-services[\"']\n", "\n", src)
 src = re.sub(r"\n{3,}", "\n\n", src)
 p.write_text(src)
 CLEANPY
-  done
-  patch_root_gradle "$ANDROID_DIR/build.gradle.kts" 2>/dev/null || true
-  patch_root_gradle "$ANDROID_DIR/build.gradle" 2>/dev/null || true
-  normalize_kts_imports "$ANDROID_DIR/build.gradle.kts"
-fi
+done
+
+# Deklarasi versi di settings juga dilepas: plugin yang dideklarasikan tapi
+# tidak pernah di-apply hanya menambah waktu konfigurasi.
+for f in "$ANDROID_DIR/settings.gradle.kts" "$ANDROID_DIR/settings.gradle"; do
+  [ -f "$f" ] || continue
+  python3 - "$f" <<'CLEANPY'
+import re, sys, pathlib
+
+p = pathlib.Path(sys.argv[1])
+src = p.read_text()
+src = re.sub(
+    r'(?m)^[ \t]*id\(?"com\.google\.gms\.google-services"\)?[^\n]*\n',
+    "",
+    src,
+)
+p.write_text(src)
+CLEANPY
+done
+
+patch_root_gradle "$ANDROID_DIR/build.gradle.kts"
+patch_root_gradle "$ANDROID_DIR/build.gradle"
+normalize_kts_imports "$ANDROID_DIR/build.gradle.kts"
 
 log "selesai. applicationId=$APP_ID minSdk=$MIN_SDK deep-link=miyochat://link"
