@@ -15,8 +15,8 @@ on:
       - '.github/workflows/list-servers.yml'
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
+  actions: write
 
 concurrency:
   group: list-servers
@@ -37,7 +37,9 @@ jobs:
           set -uo pipefail
           OUT=/tmp/servers.txt
           : > "$OUT"
-          echo "PTERO_SERVER_ID yang diisi sekarang: ${PTERO_SERVER_ID:-（kosong）}" >> "$OUT"
+          # JANGAN cetak PTERO_SERVER_ID: nilainya bisa berupa URL panel
+          # lengkap (domain privat). Yang relevan hanya apakah cocok.
+          echo "PTERO_SERVER_ID diisi: $([ -n "${PTERO_SERVER_ID:-}" ] && echo ya || echo tidak)" >> "$OUT"
           echo "" >> "$OUT"
 
           curl -sS -w '\nHTTP=%{http_code}\n' \
@@ -79,20 +81,11 @@ jobs:
           cat "$OUT"
           { echo "## Server di panel"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Simpan hasil ke ci-logs
+      - name: Simpan hasil sebagai artifact
         if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -uo pipefail
-          {
-            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
-            echo ""
-            cat /tmp/servers.txt 2>/dev/null || echo "(tidak ada hasil)"
-          } > /tmp/hasil.txt
-          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/servers-${RUN_ID}.txt" \
-            -f message="daftar server ${RUN_ID}" \
-            -f content="$(base64 -w0 /tmp/hasil.txt)" -f branch="main" \
-            || echo "::warning::pencatatan hasil opsional gagal"
+        uses: actions/upload-artifact@v4
+        with:
+          name: daftar-server
+          path: /tmp/servers.txt
+          retention-days: 3
+          if-no-files-found: warn

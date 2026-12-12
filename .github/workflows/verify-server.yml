@@ -20,8 +20,8 @@ on:
       - '.github/workflows/verify-server.yml'
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
+  actions: write
 
 concurrency:
   group: verify-server
@@ -97,31 +97,36 @@ jobs:
                     const perlu=["package.json","src","scripts",".env"];
                     const hilang=perlu.filter(n=>!names.includes(n));
                     console.log("");
-                    console.log(hilang.length
-                      ? "HILANG: "+hilang.join(", ")
-                      : "LENGKAP: package.json, src/, scripts/, .env semuanya ada");
-                    if(names.includes("miyochat-payload.b64"))
-                      console.log("CATATAN: payload masih ada — prestart belum dijalankan");
+                    if(hilang.length){
+                      console.log("HILANG: "+hilang.join(", "));
+                      if(names.includes("miyochat-payload.b64")){
+                        console.log("");
+                        console.log("TAHAP: payload ADA tetapi belum diekstrak.");
+                        console.log("Artinya Startup Command belum pernah dijalankan.");
+                        console.log("Isi Startup di panel: node scripts/prestart.mjs && npm start");
+                      } else {
+                        console.log("");
+                        console.log("TAHAP: payload TIDAK ada dan berkas belum lengkap.");
+                        console.log("Deploy belum pernah mengirim apa pun ke server ini,");
+                        console.log("atau PTERO_SERVER_ID menunjuk server yang salah.");
+                      }
+                    } else {
+                      console.log("LENGKAP: package.json, src/, scripts/, .env semuanya ada");
+                      console.log("TAHAP: prestart sudah mengekstrak payload.");
+                      if(names.includes("miyochat-payload.b64"))
+                        console.log("CATATAN: payload baru masih ada — akan diekstrak pada Start berikutnya");
+                    }
                   }catch(e){console.log("tidak bisa membaca daftar berkas");}
                 });' >> "$OUT"
 
           cat "$OUT"
           { echo "## Verifikasi server"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Simpan hasil ke ci-logs
+      - name: Simpan hasil sebagai artifact
         if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -uo pipefail
-          {
-            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
-            echo ""
-            cat /tmp/verify.txt 2>/dev/null || echo "(tidak ada hasil)"
-          } > /tmp/hasil.txt
-          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/verify-${RUN_ID}.txt" \
-            -f message="verifikasi server ${RUN_ID}" \
-            -f content="$(base64 -w0 /tmp/hasil.txt)" -f branch="main" \
-            || echo "::warning::pencatatan hasil opsional gagal"
+        uses: actions/upload-artifact@v4
+        with:
+          name: verifikasi-server
+          path: /tmp/verify.txt
+          retention-days: 3
+          if-no-files-found: warn
