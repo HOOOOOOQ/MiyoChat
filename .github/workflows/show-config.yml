@@ -36,13 +36,17 @@ jobs:
           {
             echo "waktu UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
             echo ""
-            echo "=== GOOGLE_WEB_CLIENT_ID ==="
+            echo "=== GOOGLE_WEB_CLIENT_ID (tertanam di APK) ==="
             if [ -z "$G" ]; then
               echo "KOSONG -> login Google akan gagal dengan DEVELOPER_ERROR (kode 10)."
               echo "Isi secret/variable GOOGLE_WEB_CLIENT_ID dengan OAuth client ID tipe WEB."
             else
               echo "terisi, panjang ${#G} karakter"
-              echo "akhiran: ...${G: -28}"
+              # Nomor project Google = bagian sebelum tanda hubung. Client ID
+              # Android HARUS berada di project yang nomornya sama, kalau tidak
+              # Google membalas DEVELOPER_ERROR (kode 10) tanpa penjelasan.
+              echo "nomor project: ${G%%-*}"
+              echo "10 karakter pertama: ${G:0:10}…"
               case "$G" in
                 *.apps.googleusercontent.com) echo "bentuk: benar (…apps.googleusercontent.com)" ;;
                 *) echo "bentuk: TIDAK seperti client ID Google" ;;
@@ -54,6 +58,12 @@ jobs:
             echo "OAuth client ID tipe Android:"
             echo "  Package name : com.miyochat.app"
             echo "  SHA-1        : 52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6"
+            echo ""
+            echo "PENTING: Google mencocokkan package name + SHA-1 sebagai SATU"
+            echo "pasangan. SHA-1 benar tetapi package name berbeda (mis."
+            echo "com.sekolah.smartabsen) tetap menghasilkan kode 10."
+            echo ""
+            echo "Nomor project harus SAMA dengan nomor pada client ID Web di atas."
             echo ""
             echo "Catatan: package name APK adalah com.miyochat.app,"
             echo "BUKAN com.miyochat.miyochat (itu dibuat flutter create, lalu diubah"
