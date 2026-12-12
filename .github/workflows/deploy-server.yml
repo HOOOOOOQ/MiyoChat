@@ -310,6 +310,11 @@ jobs:
             echo "berfungsi di hosting ini). Ekstraksi + pemasangan dependensi"
             echo "dilakukan **server itu sendiri** saat Start."
             echo ""
+            echo "\`scripts/prestart.mjs\` juga dikirim sebagai berkas terpisah,"
+            echo "sehingga Startup Command bisa memanggilnya **sebelum** payload"
+            echo "diekstrak. Tanpa itu muncul \`Cannot find module\` dan server"
+            echo "crash sebelum sempat melakukan apa pun."
+            echo ""
             echo "Di panel: **Startup** → isi **Startup Command** dengan:"
             echo ""
             echo '```bash'
