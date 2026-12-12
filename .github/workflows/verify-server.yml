@@ -51,15 +51,29 @@ jobs:
                    let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
                      try{
                        const j=JSON.parse(d);
-                       const want=process.argv[1];
+                       let want=String(process.argv[1]||"").trim();
+                       // Normalkan: URL panel lengkap (/server/<id>) atau UUID
+                       // harus bisa dipakai, bukan hanya identifier polos.
+                       // Tanpa ini, secret berisi URL tidak akan pernah cocok.
+                       if(/^https?:\/\//i.test(want)){
+                         const m=/\/server\/([^/?#]+)/i.exec(want);
+                         if(m) want=m[1];
+                       }
+                       want=decodeURIComponent(want.replace(/\/+$/,""));
                        // JANGAN fallback ke server lain: dulu `|| data[0]`
                        // membuat verifikasi diam-diam memeriksa server yang
                        // BERBEDA dari PTERO_SERVER_ID (menemukan folder game
                        // Pawn, bukan MiyoChat) dan menyesatkan diagnosis.
-                       const s=(j.data||[]).find(x=>x.attributes.identifier===want);
-                       process.stdout.write(s?s.attributes.identifier:"");
+                       const s=(j.data||[]).find(x=>
+                         x.attributes.identifier===want ||
+                         String(x.attributes.uuid)===want ||
+                         String(x.attributes.id)===want);
+                       process.stdout.write(s ? `${s.attributes.identifier}\t${s.attributes.name}` : "");
                      }catch(e){}
                    });' "$PTERO_SERVER_ID")"
+          ID="${ID%%$'\t'*}"
+          NAME="$(printf '%s' "$ID" | cut -f2)"
+          echo "server: ${NAME:-TIDAK-ADA}" >> "$OUT"
           echo "identifier: ${ID:-TIDAK-ADA}" >> "$OUT"
           if [ -z "$ID" ]; then
             echo "GAGAL: identifier server tidak ditemukan" >> "$OUT"
@@ -136,7 +150,7 @@ jobs:
           {
             echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
             echo ""
-            grep -E '^(state:|LENGKAP:|HILANG:|TAHAP:|CATATAN:)' /tmp/verify.txt 2>/dev/null \
+            grep -E '^(server:|state:|LENGKAP:|HILANG:|TAHAP:|CATATAN:)' /tmp/verify.txt 2>/dev/null \
               || echo "(tidak ada kesimpulan)"
           } > /tmp/ringkas.txt
           gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/status-${RUN_ID}.txt" \
