@@ -154,7 +154,11 @@ jobs:
           UPLOAD_DIR: ${{ vars.UPLOAD_DIR || '/home/container/uploads' }}
           TRUST_PROXY: ${{ vars.TRUST_PROXY || '1' }}
           # Opsional: hanya dikirim bila memang diisi.
-          CORS_ORIGINS: ${{ secrets.CORS_ORIGINS || vars.CORS_ORIGINS }}
+          # Bawaan: izinkan web MiyoChat sendiri (Vercel). Tanpa ini, klien
+          # browser ditolak server walau HTTPS-nya sudah benar. Aplikasi Android
+          # tidak terpengaruh CORS, jadi bawaan ini tidak mengubah perilakunya.
+          # Override kapan saja lewat secret/variable CORS_ORIGINS.
+          CORS_ORIGINS: ${{ secrets.CORS_ORIGINS || vars.CORS_ORIGINS || 'https://miyochat.vercel.app' }}
           FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
           # --- Cloudflare Tunnel (opsional; kosong = server jalan tanpa HTTPS) ---
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
@@ -352,6 +356,7 @@ jobs:
             echo "- Server: \`$SID\`"
             echo "- Port: **tidak** ditulis ke .env (disuntikkan panel)"
             echo "- Uploads: tidak disentuh"
+            echo "- CORS: \`${CORS_ORIGINS:-<kosong>}\`"
             echo "- Metode: satu arsip tar.gz → endpoint \`files/decompress\` (tanpa shell)"
             echo "- node_modules produksi ikut dikirim (lintas platform, tanpa modul native)"
             if [ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]; then
