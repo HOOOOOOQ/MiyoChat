@@ -32,7 +32,21 @@ die()  { printf '\033[1;31m[android][err]\033[0m %s\n' "$*" >&2; exit 1; }
 [ -d "$ANDROID_DIR" ] || die "Folder android tidak ada: $ANDROID_DIR (jalankan flutter create dulu)"
 command -v python3 >/dev/null 2>&1 || die "python3 wajib ada"
 
+# Teruskan CERT_SHA1 ke langkah flutter build lewat GITHUB_ENV bila tersedia.
+if [ -n "${GITHUB_ENV:-}" ]; then
+  printf 'CERT_SHA1=%s\n' "${CERT_SHA1}" >> "$GITHUB_ENV"
+fi
+
 APP_ID="com.miyochat.app"
+
+# SHA-1 sertifikat yang dipakai menandatangani APK ini, ditanamkan ke aplikasi
+# lewat --dart-define. Tujuannya agar APLIKASI bisa melaporkan sidik jari
+# sertifikatnya sendiri saat login gagal. Nilai di berkas build (ci-logs) bisa
+# berbeda dari yang benar-benar terpasang di perangkat, dan tebakan seperti itu
+# sudah terbukti menghabiskan banyak putaran.
+#
+# Bila tidak diisi, aplikasi memakai nilai kosong dan tidak melaporkan apa pun.
+CERT_SHA1="${CERT_SHA1:-}"
 MIN_SDK="${MIN_SDK:-23}"
 # compileSdk/targetSdk: kamera (mobile_scanner 6.x → androidx.camera) butuh 35.
 COMPILE_SDK="${COMPILE_SDK:-36}"

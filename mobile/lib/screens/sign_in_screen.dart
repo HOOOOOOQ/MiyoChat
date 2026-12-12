@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_config.dart';
+import '../services/google_sign_in_error.dart';
 import '../state/auth_controller.dart';
 import '../state/theme_controller.dart';
 import '../themes/theme_catalog.dart';
@@ -111,10 +112,21 @@ class SignInScreen extends StatelessWidget {
                         ),
                         if (auth.error != null) ...[
                           const SizedBox(height: 12),
-                          Text(
-                            auth.error!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12.5),
+                          // Dibatasi tingginya: pesan diagnosis bisa panjang,
+                          // dan tanpa batas ia mendorong tombol keluar layar.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 190),
+                            child: SingleChildScrollView(
+                              child: SelectableText(
+                                auth.error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFE5484D),
+                                  fontSize: 11,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                         // Konfigurasi yang benar-benar tertanam di APK ini.
@@ -124,16 +136,21 @@ class SignInScreen extends StatelessWidget {
                         // nilainya sudah ada di dalam APK.
                         const SizedBox(height: 10),
                         SelectableText(
-                          'APK ini: ${AppConfig.googleWebClientId.isEmpty ? '(client ID kosong)' : 'project ${AppConfig.googleWebClientId.split('-').first}'}',
+                          'APK ini · project '
+                          '${AppConfig.googleWebClientId.isEmpty ? '-' : AppConfig.googleWebClientId.split('-').first}',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: theme.muted, fontSize: 10.5),
                         ),
-                        if (AppConfig.googleWebClientId.isNotEmpty)
-                          SelectableText(
-                            AppConfig.googleWebClientId,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: theme.muted, fontSize: 9),
-                          ),
+                        SelectableText(
+                          'package ${GoogleSignInError.applicationId}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.muted, fontSize: 9.5),
+                        ),
+                        SelectableText(
+                          'SHA-1 ${AppConfig.certSha1.isEmpty ? '-' : AppConfig.certSha1.toUpperCase()}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.muted, fontSize: 9),
+                        ),
                         const SizedBox(height: 14),
                         Text(
                           'Kami tidak meminta password. Kunci pesan hanya ada di perangkat ini.',

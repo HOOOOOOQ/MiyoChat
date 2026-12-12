@@ -34,6 +34,12 @@ class GoogleSignInError {
     return id;
   }
 
+  /// SHA-1 sertifikat APK ini, atau penanda bila build tidak menanamkannya.
+  static String describeSha1() {
+    final sha = AppConfig.certSha1.trim();
+    return sha.isEmpty ? '(tidak tertanam di build ini)' : sha.toUpperCase();
+  }
+
   /// Nomor project Google dari client ID (bagian sebelum tanda hubung).
   /// Client ID Android harus berada di project dengan nomor ini.
   static String projectNumber() {
@@ -61,12 +67,12 @@ class GoogleSignInError {
       // menebak APK mana yang terpasang dan client ID apa yang tertanam di
       // dalamnya — dan tebakan sudah terbukti menghabiskan banyak putaran.
       return 'Google menolak aplikasi ini (DEVELOPER_ERROR).\n\n'
-          'Data dari APK yang sedang berjalan:\n'
-          '• Package name : $applicationId\n'
-          '• Client ID Web: ${describeClientId()}\n'
-          '• Nomor proyek: ${projectNumber()}\n\n'
-          'Client ID Android harus berada di project bernomor SAMA, dengan\n'
-          'package name di atas dan SHA-1 sertifikat APK ini.';
+          'Data dari APK ini:\n'
+          '• Package : $applicationId\n'
+          '• Project : ${projectNumber()}\n'
+          '• SHA-1   : ${describeSha1()}\n\n'
+          'Client ID Android harus ada di project bernomor sama, dengan\n'
+          'package dan SHA-1 di atas. Detail lengkap ada di bawah.';
     }
 
     return switch (kode) {
