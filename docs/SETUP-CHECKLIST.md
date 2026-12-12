@@ -300,6 +300,10 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 | Login OK di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan keduanya, atau pakai keystore release |
 | Web tidak bisa connect | `CORS_ORIGINS` belum memuat domain Vercel | Tambahkan lalu restart server |
 | WebSocket gagal (`wss`) | Reverse proxy tidak meneruskan upgrade | Lihat DEPLOYMENT.md |
+| `https://api.…` → `ECONNRESET` | Connector tunnel belum jalan | Isi 3 nilai `CLOUDFLARE_*`, lalu **Deploy Server** |
+| `[tunnel] dinonaktifkan` | Ketiga nilai tunnel belum terbaca | Cek nama secret: `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_HOSTNAME`, `CLOUDFLARE_TUNNEL_CREDENTIALS` |
+| `TunnelID (…) tidak sama` | `CLOUDFLARE_TUNNEL_ID` ≠ isi berkas kredensial | Salin dari tunnel yang sama (`cloudflared tunnel list`) |
+| `bukan base64 dari JSON` | Yang di-base64 salah berkas | Harus `<uuid>.json`, bukan `cert.pem`/`config.yml` |
 
 ---
 
@@ -311,3 +315,22 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 - [ ] Baca [../docs/E2EE.md](E2EE.md) dan [DECISIONS.md](DECISIONS.md) untuk batasan yang perlu
       diketahui pengguna.
 - [ ] Jangan pernah menjalankan **Setup Keystore** lagi.
+
+---
+
+## Kesiapan HTTPS (Cloudflare Tunnel)
+
+APK release **menolak** `http://` dan `ws://`, jadi HTTPS wajib sebelum aplikasi bisa
+login. Alur lengkapnya ada di [DEPLOYMENT.md](DEPLOYMENT.md); ringkasnya:
+
+- [ ] `miyo.my.id` memakai nameserver Cloudflare (cek: `nslookup -type=NS miyo.my.id`).
+- [ ] Tunnel dibuat dan CNAME `api.miyo.my.id` terpasang
+      (`cloudflared tunnel route dns miyochat api.miyo.my.id`).
+- [ ] Tiga nilai terisi: `CLOUDFLARE_TUNNEL_ID`, `CLOUDFLARE_HOSTNAME`,
+      `CLOUDFLARE_TUNNEL_CREDENTIALS` (secret — berisi `TunnelSecret`, jangan commit).
+- [ ] **Deploy Server** dijalankan ulang setelah secret diisi. Mengisi secret saja
+      tidak berefek sampai ada deploy, karena `.env` disusun saat deploy.
+- [ ] `node tools/check-host.mjs api.miyo.my.id` keluar dengan kode `0`.
+- [ ] `API_BASE_URL=https://api.miyo.my.id/api` dan
+      `WS_BASE_URL=wss://api.miyo.my.id/ws` terisi sebagai **Variable**.
+- [ ] **Build APK** dijalankan ulang agar APK memakai alamat baru.
