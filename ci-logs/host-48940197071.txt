@@ -1,0 +1,50 @@
+run: 48940197071
+host: api.miyo.my.id
+kode: 0
+
+Memeriksa: api.miyo.my.id
+
+DNS   : OK -> 172.67.206.197, 104.21.66.185, 2606:4700:3032::ac43:cec5, 2606:4700:3036::6815:42b9
+Catatan: IP terlihat seperti milik Cloudflare (cocok untuk Tunnel/proxy).
+TLS   : OK (HTTP 200)
+API   : https://api.miyo.my.id/api/health
+
+{
+  "ok": true,
+  "service": "miyochat-api",
+  "time": "2026-12-12T06:11:23.729Z",
+  "features": {
+    "push": false,
+    "e2ee": "x25519+aes-256-gcm"
+  }
+}
+
+HASIL: SIAP. Nilai aman untuk diisi:
+  API_BASE_URL=https://api.miyo.my.id/api
+  WS_BASE_URL=wss://api.miyo.my.id/ws
+
+=== diagnosa tambahan ===
+waktu UTC: 2026-12-12 06:11:23
+
+-- A/AAAA --
+  A    172.67.206.197
+  A    104.21.66.185
+  AAAA 2606:4700:3036::6815:42b9
+  AAAA 2606:4700:3032::ac43:cec5
+
+-- CNAME --
+
+-- header HTTP (15s) --
+  HTTP/2 200 
+  cf-cache-status: DYNAMIC
+  server: cloudflare
+  cf-ray: a68a924c08eae71e-SJC
+
+-- body /api/health --
+  {"ok":true,"service":"miyochat-api","time":"2026-12-12T06:11:24.843Z","features":{"push":false,"e2ee":"x25519+aes-256-gcm"}}
+
+-- TLS (openssl) --
+  CONNECTED(00000003)
+  subject=CN=miyo.my.id
+  issuer=C=US, O=Let's Encrypt, CN=YE1
+  Verify return code: 0 (ok)
