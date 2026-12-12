@@ -1,0 +1,121 @@
+# =============================================================================
+# Diagnosa tunnel: apakah kredensial benar-benar sampai ke server?
+#
+# Menjawab pertanyaan yang tidak dijawab "deploy sukses":
+#   - berkas .env di server memuat CLOUDFLARE_* atau tidak?
+#   - cloudflared ada di bin/ atau belum (pernah diunduh)?
+#
+# Hanya mencetak NAMA variabel dan apakah nilainya kosong — tidak pernah
+# nilai, token, atau kredensial.
+# =============================================================================
+name: Diagnosa Tunnel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diag-tunnel.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: diag-tunnel
+  cancel-in-progress: true
+
+jobs:
+  diag:
+    name: Periksa .env & cloudflared di server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
+      PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+      PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
+      # Nilai asli hanya untuk mengecek terisi/kosong. Tidak pernah dicetak.
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN != '' }}
+      TID_INPUT: ${{ vars.CLOUDFLARE_TUNNEL_ID }}
+      HOST_INPUT: ${{ vars.CLOUDFLARE_HOSTNAME }}
+      CRED_INPUT: ${{ secrets.CLOUDFLARE_TUNNEL_CREDENTIALS }}
+    steps:
+      - name: Periksa
+        run: |
+          set -uo pipefail
+          OUT=/tmp/diag.txt
+          : > "$OUT"
+
+          # Ringkasan konfigurasi GitHub (nama + terisi/tidak saja).
+          echo "=== konfigurasi GitHub ===" >> "$OUT"
+          echo "CLOUDFLARE_TUNNEL_TOKEN        terisi: $([ -n "${HAS_TOKEN:-}" ] && echo ya || echo tidak)" >> "$OUT"
+          echo "CLOUDFLARE_TUNNEL_ID           terisi: $([ -n "${TID_INPUT:-}" ] && echo ya || echo tidak)" >> "$OUT"
+          echo "CLOUDFLARE_HOSTNAME            terisi: $([ -n "${HOST_INPUT:-}" ] && echo ya || echo tidak)" >> "$OUT"
+          echo "CLOUDFLARE_TUNNEL_CREDENTIALS  terisi: $([ -n "${CRED_INPUT:-}" ] && echo ya || echo tidak) (${#CRED_INPUT} karakter)" >> "$OUT"
+          echo "panjang TID: ${#TID_INPUT} | panjang HOST: ${#HOST_INPUT}" >> "$OUT"
+          echo "" >> "$OUT"
+
+          ID="$(curl -sS -H "Authorization: Bearer $PTERO_API_KEY" -H 'Accept: application/json' \
+                "${PTERO_PANEL_URL%/}/api/client" \
+              | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{
+                  const j=JSON.parse(d);let w=String(process.argv[1]||"").trim();
+                  if(/^https?:\/\//i.test(w)){const m=/\/server\/([^/?#]+)/i.exec(w);if(m)w=m[1];}
+                  w=decodeURIComponent(w.replace(/\/+$/,""));
+                  const s=(j.data||[]).find(x=>x.attributes.identifier===w);
+                  process.stdout.write(s?s.attributes.identifier:"");
+                }catch(e){}});' "$PTERO_SERVER_ID")"
+
+          if [ -z "$ID" ]; then
+            echo "GAGAL: identifier server tidak ditemukan" >> "$OUT"
+            cat "$OUT"; exit 1
+          fi
+
+          # Baca .env dari server lewat files/contents (read-only).
+          echo "=== .env di server ===" >> "$OUT"
+          CODE="$(curl -sS -o /tmp/env.raw -w '%{http_code}' \
+            -H "Authorization: Bearer $PTERO_API_KEY" -H 'Accept: application/json' \
+            "${PTERO_PANEL_URL%/}/api/client/servers/$ID/files/contents?file=%2F.env")"
+          echo "HTTP: $CODE" >> "$OUT"
+          if [ "$CODE" = "200" ]; then
+            # Hanya NAMA KUNCI dan apakah nilainya kosong. Nilai tidak pernah dicetak.
+            node -e '
+              let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+                for (const line of d.split("\n")) {
+                  const t=line.trim();
+                  if(!t || t.startsWith("#")) continue;
+                  const i=t.indexOf("=");
+                  if(i<0) continue;
+                  const k=t.slice(0,i), v=t.slice(i+1);
+                  if(/^CLOUDFLARE_/.test(k)) console.log(`${k} -> ${v ? "ADA ISI ("+v.length+" karakter)" : "KOSONG"}`);
+                }
+              });' < /tmp/env.raw >> "$OUT"
+          else
+            echo "(tidak bisa membaca .env)" >> "$OUT"
+          fi
+          echo "" >> "$OUT"
+
+          # Apakah cloudflared pernah terunduh?
+          echo "=== bin/ di server ===" >> "$OUT"
+          curl -sS -H "Authorization: Bearer $PTERO_API_KEY" -H 'Accept: application/json' \
+            "${PTERO_PANEL_URL%/}/api/client/servers/$ID/files/list?directory=%2Fbin" \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{
+                try{const j=JSON.parse(d);const f=(j.data||[]).map(x=>x.attributes);
+                  console.log(f.length? f.map(x=>`${x.name} (${x.size} byte)`).join(", ") : "(folder kosong / belum ada)");
+                }catch(e){console.log("(tidak bisa dibaca)");}});' >> "$OUT"
+
+          cat "$OUT"
+          { echo "## Diagnosa tunnel"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simpan ringkasan
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Aman: hanya nama kunci, status terisi/kosong, dan ukuran.
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/tunnel-${RUN_ID}.txt" \
+            -f message="diagnosa tunnel ${RUN_ID}" \
+            -f content="$(base64 -w0 /tmp/diag.txt 2>/dev/null || echo eA==)" -f branch="main" \
+            || echo "::warning::pencatatan opsional gagal"
