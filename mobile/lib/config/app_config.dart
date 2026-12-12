@@ -29,6 +29,11 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// SHA-1 sertifikat penandatangan APK ini, ditanamkan saat build oleh
+  /// tools/patch_android.sh. Dipakai untuk MELAPORKAN sidik jari sebenarnya
+  /// saat login gagal — bukan untuk menentukan apa pun.
+  static const String certSha1 = String.fromEnvironment('CERT_SHA1');
+
   static const String appName = 'MiyoChat';
   static const int maxUploadBytes = 10 * 1024 * 1024;
   static const int pageSize = 30;

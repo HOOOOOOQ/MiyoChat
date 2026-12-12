@@ -251,6 +251,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          # Ditanamkan ke APK agar aplikasi bisa melaporkan sidik jari
+          # sertifikatnya sendiri saat login gagal.
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -379,6 +382,7 @@ jobs:
           API_BASE_URL: ${{ steps.cfg.outputs.api }}
           WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
           GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
         run: |
           set -uo pipefail
           set +e
@@ -389,6 +393,7 @@ jobs:
             --dart-define=API_BASE_URL="$API_BASE_URL" \
             --dart-define=WS_BASE_URL="$WS_BASE_URL" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="$GOOGLE_WEB_CLIENT_ID" \
+            --dart-define=CERT_SHA1="${CERT_SHA1:-}" \
             2>&1 | tee /tmp/build-apk.log
           STATUS=${PIPESTATUS[0]}
           set -e
