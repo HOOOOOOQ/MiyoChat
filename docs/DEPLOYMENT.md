@@ -286,18 +286,45 @@ Setelah health membalas 200:
 Keduanya boleh berupa **Variable** (bukan secret) karena bukan rahasia.
 Setelah itu jalankan **Build APK** — APK akan langsung bisa login.
 
-#### Mode kredensial (tanpa dashboard)
+#### Mode kredensial — alur `cloudflared` di Termux/CLI
 
-Bila Anda lebih suka mengatur semuanya dari secret:
+Cara ini dipakai bila tunnel dibuat lewat perintah `cloudflared tunnel create`
+(seperti di Termux/Android), bukan lewat dashboard. Ciri-cirinya: ada berkas
+`~/.cloudflared/<uuid>.json` dan perintah `route dns` berhasil.
 
-| Nama | Isi |
-|---|---|
-| `CLOUDFLARE_TUNNEL_ID` | UUID tunnel (variable) |
-| `CLOUDFLARE_TUNNEL_CREDENTIALS` | isi berkas `<uuid>.json` sebagai base64 (secret) |
-| `CLOUDFLARE_HOSTNAME` | `api.miyo.my.id` (variable) |
+**Penting:** `route dns` hanya membuat CNAME. Connector tetap **belum jalan**,
+jadi `https://api.miyo.my.id` akan gagal TLS sampai tiga nilai di bawah diisi
+dan server di-deploy ulang.
 
-Skrip akan menulis `cloudflared-config.yml` sendiri (mode 600) dan memakai
-berkas kredensial sementara.
+Ambil tiga nilai dari mesin Termux Anda:
+
+```bash
+# 1. Tunnel ID (dari output `cloudflared tunnel list`)
+cloudflared tunnel list
+
+# 2. Isi berkas kredensial sebagai base64 SATU BARIS
+base64 -w0 ~/.cloudflared/0c7a3d6b-939c-4968-a79f-2944f5808f8b.json
+```
+
+Simpan di GitHub → Settings → Secrets and variables → Actions:
+
+| Nama | Jenis | Isi |
+|---|---|---|
+| `CLOUDFLARE_TUNNEL_ID` | Variable | `0c7a3d6b-939c-4968-a79f-2944f5808f8b` |
+| `CLOUDFLARE_HOSTNAME` | Variable | `api.miyo.my.id` |
+| `CLOUDFLARE_TUNNEL_CREDENTIALS` | **Secret** | keluaran `base64 -w0` di atas |
+
+> ⚠️ Berkas `<uuid>.json` berisi `TunnelSecret` — itu kredensial penuh.
+> Jangan commit, jangan tempel di chat/issue/screenshot. Bila bocor:
+> `cloudflared tunnel delete miyochat` lalu buat tunnel baru.
+
+Setelah ketiganya terisi, **Deploy Server**. Skrip akan menulis
+`cloudflared-config.yml` dan berkas kredensial (mode 600) sendiri, lalu
+menjalankan cloudflared di samping aplikasi.
+
+Bila ada yang salah, console panel menyebut penyebabnya secara spesifik
+(base64 bukan JSON, `TunnelID` tidak cocok, dsb.) dan **server tetap jalan**
+tanpa HTTPS — bukan crash.
 
 #### Catatan penting
 

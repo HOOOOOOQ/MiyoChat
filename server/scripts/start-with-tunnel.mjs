@@ -93,12 +93,38 @@ function tunnelArgs() {
     return ['tunnel', '--no-autoupdate', 'run'];
   }
   // Mode kredensial: tulis config.yml (berisi TunnelID, bukan secret) dan
-  // sediakan file kredensial JSON lewat env TUNNEL_CREDENTIALS_FILE.
+  // berkas kredensial JSON sendiri.
   const configPath = path.join(ROOT, 'cloudflared-config.yml');
   const credsPath = path.join(ROOT, '.cloudflared-credentials.json');
-  fs.writeFileSync(credsPath, Buffer.from(CREDENTIALS, 'base64').toString('utf8'), {
-    mode: 0o600
-  });
+
+  // Validasi isi kredensial SEBELUM ditulis. Tanpa ini, base64 yang salah
+  // copy-paste menghasilkan cloudflared yang mati dengan pesan samar jauh
+  // kemudian ("failed to parse credentials"), padahal penyebabnya sepele.
+  let credsJson;
+  try {
+    credsJson = JSON.parse(Buffer.from(CREDENTIALS, 'base64').toString('utf8'));
+  } catch {
+    throw new Error(
+      'CLOUDFLARE_TUNNEL_CREDENTIALS bukan base64 dari JSON yang valid. ' +
+        'Ambil ISI berkas <uuid>.json dari folder .cloudflared, lalu ' +
+        'jadikan base64 satu baris: base64 -w0 <uuid>.json'
+    );
+  }
+  for (const field of ['AccountTag', 'TunnelID', 'TunnelSecret']) {
+    if (!credsJson[field]) {
+      throw new Error(
+        `Kredensial tunnel tidak memuat "${field}". Pastikan yang di-base64 ` +
+          'adalah berkas <uuid>.json (bukan cert.pem atau config.yml).'
+      );
+    }
+  }
+  if (credsJson.TunnelID !== TUNNEL_ID) {
+    throw new Error(
+      `CLOUDFLARE_TUNNEL_ID (${TUNNEL_ID}) tidak sama dengan TunnelID di ` +
+        `kredensial (${credsJson.TunnelID}). Keduanya harus dari tunnel yang sama.`
+    );
+  }
+  fs.writeFileSync(credsPath, JSON.stringify(credsJson), { mode: 0o600 });
   fs.writeFileSync(
     configPath,
     [
@@ -126,7 +152,17 @@ function startTunnel() {
   // Siapkan konfigurasi SEBELUM mengunduh. Bila unduhan gagal, config yang
   // sudah ditulis tetap bisa diperiksa manusia, dan urutan ini membuat
   // kesalahan konfigurasi terlihat sebagai pesan yang jelas.
-  const args = tunnelArgs();
+  //
+  // Kesalahan konfigurasi TIDAK boleh mematikan server: pengguna tetap bisa
+  // memakai aplikasi lewat http://IP:port selama memperbaiki secret-nya.
+  let args;
+  try {
+    args = tunnelArgs();
+  } catch (error) {
+    warn(`konfigurasi tunnel bermasalah: ${error.message}`);
+    warn('server tetap dijalankan tanpa HTTPS');
+    return;
+  }
   const bin = ensureBinary();
   if (!bin) return;
 
