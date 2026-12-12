@@ -203,6 +203,30 @@ Server sudah punya dukungan bawaan: `npm start` menjalankan
 menjalankannya bila variabel tunnel diisi. Bila tidak diisi, server tetap jalan
 tanpa HTTPS (hanya ada peringatan di console).
 
+#### Prasyarat — `miyo.my.id` harus memakai nameserver Cloudflare
+
+Cloudflare Tunnel **hanya** bisa menerbitkan hostname untuk domain yang
+nameserver-nya sudah di Cloudflare. Periksa dulu:
+
+```bash
+# harus muncul 2 nameserver berakhiran .ns.cloudflare.com
+nslookup -type=NS miyo.my.id
+```
+
+Bila masih kosong atau menunjuk nameserver registrar lain:
+
+1. Buka **dash.cloudflare.com** → **Add a site** → masukkan `miyo.my.id`
+2. Pilih paket **Free**.
+3. Cloudflare menampilkan 2 nameserver, mis. `ada.ns.cloudflare.com`
+   dan `bob.ns.cloudflare.com`.
+4. Salin keduanya ke **registrar** tempat Anda membeli `miyo.my.id`
+   (menu "Nameservers" / "Ubah Nameserver"), ganti nameserver bawaan.
+5. Tunggu propagasi — biasanya 5 menit sampai beberapa jam. Cloudflare
+   mengirim email saat domain sudah **Active**.
+
+> Catatan: `notmemc.my.id` sudah aktif di Cloudflare, sedangkan `miyo.my.id`
+> belum. Tunnel harus dibuat di akun yang memegang `miyo.my.id`.
+
 #### Langkah A — buat tunnel di dashboard Cloudflare
 
 1. Buka **Cloudflare Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**.
@@ -211,12 +235,14 @@ tanpa HTTPS (hanya ada peringatan di console).
    (bentuknya panjang, berawalan `eyJ...`). Jangan tempel di chat atau screenshot.
 4. Lanjut ke tab **Public Hostname** → **Add a public hostname**:
    - **Subdomain**: `api`
-   - **Domain**: `notmemc.my.id` (domain Anda)
+   - **Domain**: `miyo.my.id` (domain Anda)
    - **Type**: `HTTP`
    - **URL**: `localhost:7833`
      > Port harus sama dengan yang tercetak di console panel:
      > `MiyoChat API listening on http://0.0.0.0:7833`.
      > Bila panel memberi port lain, sesuaikan.
+   - **Jangan** isi IP publik atau domain panel di sini — tunnel berjalan di
+     dalam container, jadi cukup `localhost`.
 5. **Save**.
 
 #### Langkah B — simpan token sebagai secret GitHub
@@ -243,7 +269,7 @@ MiyoChat API listening on http://0.0.0.0:7833
 Lalu uji dari sisi publik:
 
 ```bash
-curl -sS https://api.notmemc.my.id/api/health
+curl -sS https://api.miyo.my.id/api/health
 ```
 
 Harus membalas `200` dengan JSON berisi status server.
@@ -254,8 +280,8 @@ Setelah health membalas 200:
 
 | Nama | Nilai |
 |---|---|
-| `API_BASE_URL` | `https://api.notmemc.my.id/api` |
-| `WS_BASE_URL` | `wss://api.notmemc.my.id/ws` |
+| `API_BASE_URL` | `https://api.miyo.my.id/api` |
+| `WS_BASE_URL` | `wss://api.miyo.my.id/ws` |
 
 Keduanya boleh berupa **Variable** (bukan secret) karena bukan rahasia.
 Setelah itu jalankan **Build APK** — APK akan langsung bisa login.
@@ -268,7 +294,7 @@ Bila Anda lebih suka mengatur semuanya dari secret:
 |---|---|
 | `CLOUDFLARE_TUNNEL_ID` | UUID tunnel (variable) |
 | `CLOUDFLARE_TUNNEL_CREDENTIALS` | isi berkas `<uuid>.json` sebagai base64 (secret) |
-| `CLOUDFLARE_HOSTNAME` | `api.notmemc.my.id` (variable) |
+| `CLOUDFLARE_HOSTNAME` | `api.miyo.my.id` (variable) |
 
 Skrip akan menulis `cloudflared-config.yml` sendiri (mode 600) dan memakai
 berkas kredensial sementara.
