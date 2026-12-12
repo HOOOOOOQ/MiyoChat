@@ -71,8 +71,12 @@ jobs:
                        process.stdout.write(s ? `${s.attributes.identifier}\t${s.attributes.name}` : "");
                      }catch(e){}
                    });' "$PTERO_SERVER_ID")"
-          ID="${ID%%$'\t'*}"
+          # Nilai dari node berupa "identifier<TAB>nama". Pisahkan SEBELUM
+          # ID dipotong; versi sebelumnya memotong dulu lalu mengambil kolom 2
+          # dari nilai yang sudah terpotong, sehingga nama selalu kosong dan
+          # yang tampil justru identifier.
           NAME="$(printf '%s' "$ID" | cut -f2)"
+          ID="$(printf '%s' "$ID" | cut -f1)"
           echo "server: ${NAME:-TIDAK-ADA}" >> "$OUT"
           echo "identifier: ${ID:-TIDAK-ADA}" >> "$OUT"
           if [ -z "$ID" ]; then
