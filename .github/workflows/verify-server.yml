@@ -20,7 +20,7 @@ on:
       - '.github/workflows/verify-server.yml'
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -122,7 +122,29 @@ jobs:
           cat "$OUT"
           { echo "## Verifikasi server"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Simpan hasil sebagai artifact
+      - name: Simpan kesimpulan ke ci-logs (tanpa domain/ID)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Hanya baris KESIMPULAN yang dipublikasikan: status power dan
+          # penilaian kelengkapan berkas. Nama berkas, identifier, dan domain
+          # panel TIDAK ditulis ke repo.
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
+            echo ""
+            grep -E '^(state:|LENGKAP:|HILANG:|TAHAP:|CATATAN:)' /tmp/verify.txt 2>/dev/null \
+              || echo "(tidak ada kesimpulan)"
+          } > /tmp/ringkas.txt
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/status-${RUN_ID}.txt" \
+            -f message="status server ${RUN_ID}" \
+            -f content="$(base64 -w0 /tmp/ringkas.txt)" -f branch="main" \
+            || echo "::warning::pencatatan status opsional gagal"
+
+      - name: Simpan hasil lengkap sebagai artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
