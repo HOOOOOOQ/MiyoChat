@@ -622,9 +622,19 @@ async function main() {
   }
   log(`payload terkirim (${(base64.length / 1024 / 1024).toFixed(1)} MB, base64)`);
 
-  // 3. Nyalakan server: prestart mengekstrak payload + memasang dependensi.
-  log('menyalakan server (prestart akan mengekstrak payload)');
-  await setPower(panelUrl, apiKey, server.identifier, 'start');
+  // 3. RESTART, bukan start.
+  //
+  //    `start` hanya berlaku saat server berhenti; bila masih running panel
+  //    mengabaikannya dan proses Node lama tetap jalan dengan kode lama.
+  //    Akibatnya `npm start` (dan karena itu cloudflared) tidak pernah
+  //    dijalankan ulang setelah payload baru diekstrak — terbukti saat
+  //    kredensial tunnel ditambahkan: .env berubah, tapi server masih
+  //    memakai konfigurasi lama sehingga tunnel tidak menyala.
+  //
+  //    `restart` memaksa proses baru, sehingga prestart mengekstrak payload
+  //    terbaru (termasuk .env) lalu menjalankan ulang aplikasi + tunnel.
+  log('me-restart server agar payload dan .env terbaru dipakai');
+  await setPower(panelUrl, apiKey, server.identifier, 'restart');
   await waitForState(panelUrl, apiKey, server.identifier, 'running', { timeoutMs: 120_000 }).catch((error) =>
     warn(`server belum running: ${error.message}`)
   );
