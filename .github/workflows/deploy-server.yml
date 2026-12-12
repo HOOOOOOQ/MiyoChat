@@ -201,10 +201,29 @@ jobs:
           set -euo pipefail
           echo "::add-mask::$PTERO_API_KEY"
           PANEL="${PTERO_PANEL_URL%/}"
+
+          # PTERO_SERVER_ID diisi manusia dan sering berupa URL panel lengkap
+          # (https://panel.host/server/<id>/files). Endpoint Client API
+          # membutuhkan IDENTIFIER saja; memakai URL mentah akan menghasilkan
+          # 404 sehingga status selalu "?" dan server tidak pernah dinyalakan.
+          # Normalkan di sini dengan aturan yang sama seperti skrip deploy.
+          PANEL_SERVER_ID="$PTERO_SERVER_ID"
+          case "$PANEL_SERVER_ID" in
+            http://*|https://*)
+              PANEL_SERVER_ID="$(printf '%s' "$PANEL_SERVER_ID" | sed -n 's#.*/server/\([^/?#]*\).*#\1#p')"
+              ;;
+          esac
+          PANEL_SERVER_ID="$(printf '%s' "$PANEL_SERVER_ID" | sed 's#/*$##')"
+          if [ -z "$PANEL_SERVER_ID" ]; then
+            echo "::error::PTERO_SERVER_ID tidak bisa dinormalkan menjadi identifier."
+            exit 1
+          fi
+          echo "identifier server: $PANEL_SERVER_ID"
+
           # Status resource: memastikan server tidak berhenti karena restart gagal.
           for attempt in $(seq 1 20); do
             STATE="$(curl -sS -H "Authorization: Bearer $PTERO_API_KEY" \
-              -H 'Accept: application/json' "$PANEL/api/client/servers/$PTERO_SERVER_ID/resources" \
+              -H 'Accept: application/json' "$PANEL/api/client/servers/$PANEL_SERVER_ID/resources" \
               | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const j=JSON.parse(d);console.log(j.attributes?.current_state||"?")}catch{console.log("?")}})')"
             echo "status: $STATE (percobaan $attempt)"
             case "$STATE" in
@@ -215,7 +234,7 @@ jobs:
                 if [ "$attempt" = "4" ]; then
                   curl -sS -X POST -H "Authorization: Bearer $PTERO_API_KEY" \
                     -H 'Content-Type: application/json' -H 'Accept: application/json' \
-                    -d '{"signal":"start"}' "$PANEL/api/client/servers/$PTERO_SERVER_ID/power" >/dev/null || true
+                    -d '{"signal":"start"}' "$PANEL/api/client/servers/$PANEL_SERVER_ID/power" >/dev/null || true
                 fi
                 ;;
             esac
@@ -311,7 +330,11 @@ jobs:
             echo "## Deploy server"
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- Panel: \`${{ secrets.PTERO_PANEL_URL }}\`"
-            echo "- Server ID: \`${{ secrets.PTERO_SERVER_ID }}\`"
+            SID="${PTERO_SERVER_ID:-?}"
+            case "$SID" in
+              http://*|https://*) SID="$(printf '%s' "$SID" | sed -n 's#.*/server/\([^/?#]*\).*#\1#p')" ;;
+            esac
+            echo "- Server: \`$SID\`"
             echo "- Port: **tidak** ditulis ke .env (disuntikkan panel)"
             echo "- Uploads: tidak disentuh"
             echo "- Metode: satu arsip tar.gz → endpoint \`files/decompress\` (tanpa shell)"
