@@ -36,8 +36,11 @@ jobs:
       PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
       # Nilai asli hanya untuk mengecek terisi/kosong. Tidak pernah dicetak.
       HAS_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN != '' }}
-      TID_INPUT: ${{ vars.CLOUDFLARE_TUNNEL_ID }}
-      HOST_INPUT: ${{ vars.CLOUDFLARE_HOSTNAME }}
+      TID_VAR: ${{ vars.CLOUDFLARE_TUNNEL_ID }}
+      HOST_VAR: ${{ vars.CLOUDFLARE_HOSTNAME }}
+      # Dibaca juga dari Secrets: nilai ini sering (wajar) ditaruh di sana.
+      TID_SECRET: ${{ secrets.CLOUDFLARE_TUNNEL_ID }}
+      HOST_SECRET: ${{ secrets.CLOUDFLARE_HOSTNAME }}
       CRED_INPUT: ${{ secrets.CLOUDFLARE_TUNNEL_CREDENTIALS }}
     steps:
       - name: Periksa
@@ -49,10 +52,23 @@ jobs:
           # Ringkasan konfigurasi GitHub (nama + terisi/tidak saja).
           echo "=== konfigurasi GitHub ===" >> "$OUT"
           echo "CLOUDFLARE_TUNNEL_TOKEN        terisi: $([ -n "${HAS_TOKEN:-}" ] && echo ya || echo tidak)" >> "$OUT"
-          echo "CLOUDFLARE_TUNNEL_ID           terisi: $([ -n "${TID_INPUT:-}" ] && echo ya || echo tidak)" >> "$OUT"
-          echo "CLOUDFLARE_HOSTNAME            terisi: $([ -n "${HOST_INPUT:-}" ] && echo ya || echo tidak)" >> "$OUT"
           echo "CLOUDFLARE_TUNNEL_CREDENTIALS  terisi: $([ -n "${CRED_INPUT:-}" ] && echo ya || echo tidak) (${#CRED_INPUT} karakter)" >> "$OUT"
-          echo "panjang TID: ${#TID_INPUT} | panjang HOST: ${#HOST_INPUT}" >> "$OUT"
+          echo "" >> "$OUT"
+
+          # Kedua nilai ini bisa diletakkan di tab Secrets ATAU Variables.
+          # Sebelumnya hanya Variables yang dibaca, sehingga nilai yang (wajar)
+          # dimasukkan sebagai Secret tidak terdeteksi dan pesannya menyesatkan.
+          cek_sumber() {  # $1=nama  $2=nilai dari Secret  $3=nilai dari Variable
+            if [ -n "${2:-}" ]; then
+              echo "$1: ADA di tab **Secrets** (${#2} karakter)"
+            elif [ -n "${3:-}" ]; then
+              echo "$1: ADA di tab **Variables** (${#3} karakter)"
+            else
+              echo "$1: TIDAK DITEMUKAN di Secrets maupun Variables"
+            fi
+          }
+          cek_sumber "CLOUDFLARE_TUNNEL_ID" "${TID_SECRET:-}" "${TID_VAR:-}" >> "$OUT"
+          cek_sumber "CLOUDFLARE_HOSTNAME" "${HOST_SECRET:-}" "${HOST_VAR:-}" >> "$OUT"
           echo "" >> "$OUT"
 
           ID="$(curl -sS -H "Authorization: Bearer $PTERO_API_KEY" -H 'Accept: application/json' \
