@@ -11,7 +11,9 @@
 //     yang dipakai: satu berkas base64 berisi seluruh paket.
 //   * files/decompress          → 500 DaemonConnectionException di hosting ini.
 //   * Perintah shell            → TIDAK ADA di Client API. Karena itu ekstraksi
-//     + npm ci dijalankan oleh server/scripts/prestart.mjs saat Start.
+//     + `scripts/prestart.mjs` dikirim sebagai berkas mandiri SEBELUM payload,
+//       karena Startup Command memanggilnya dan berkas itu belum ada sebelum
+//       payload diekstrak (masalah ayam-dan-telur).
 //
 // Alur: stop → tulis miyochat-payload.b64 (files/write) → start.
 // Server menjalankan `node scripts/prestart.mjs && npm start` (lihat Startup
@@ -559,6 +561,37 @@ async function main() {
   //
   //    Server mengekstraknya sendiri saat start lewat server/scripts/prestart.mjs
   //    (lihat Startup Command di Summary / docs/DEPLOYMENT.md).
+  // 2a. Kirim `scripts/prestart.mjs` sebagai berkas MANDIRI.
+  //
+  //     Masalah ayam-dan-telur: Startup Command memanggil
+  //     `node scripts/prestart.mjs`, tetapi berkas itu ada DI DALAM payload
+  //     yang baru diekstrak oleh skrip tersebut. Tanpa langkah ini, console
+  //     panel menampilkan:
+  //       Error: Cannot find module '/home/container/scripts/prestart.mjs'
+  //     dan server crash sebelum sempat mengekstrak apa pun.
+  //
+  //     Berkas ini bukan rahasia (hanya logika ekstraksi + npm ci), jadi
+  //     aman ditulis sebagai teks biasa lewat files/write.
+  log('mengirim scripts/prestart.mjs (agar bisa dijalankan sebelum ekstraksi)');
+  await ensureFolder(panelUrl, apiKey, server.identifier, '/', 'scripts');
+  await writeRemoteFile(
+    panelUrl,
+    apiKey,
+    server.identifier,
+    '/scripts/prestart.mjs',
+    fs.readFileSync(path.join(SERVER_DIR, 'scripts', 'prestart.mjs'), 'utf8')
+  );
+  const scriptCheck = await listDirectory(panelUrl, apiKey, server.identifier, '/scripts').catch(() => []);
+  const scriptThere = scriptCheck.some((f) => f.name === 'prestart.mjs');
+  if (!scriptThere) {
+    throw new Error(
+      'scripts/prestart.mjs tidak terlihat setelah files/write. Startup Command ' +
+        '"node scripts/prestart.mjs" akan gagal. Isi folder: ' +
+        (scriptCheck.map((f) => f.name).join(', ') || 'kosong')
+    );
+  }
+  log('scripts/prestart.mjs siap');
+
   log('mengirim paket sebagai payload base64 lewat files/write');
   const base64 = fs.readFileSync(archive).toString('base64');
   const payloadPath = '/miyochat-payload.b64';
