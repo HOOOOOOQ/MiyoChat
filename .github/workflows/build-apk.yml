@@ -431,6 +431,10 @@ jobs:
           # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
           EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
           API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
+          # Client ID Web yang DITANAM di APK ini. Bila kosong, Google menolak
+          # dengan DEVELOPER_ERROR (kode 10) — gejala persis seperti package
+          # name / SHA-1 yang salah, sehingga mudah salah diagnosis.
+          GOOGLE_CLIENT_EFFECTIVE: ${{ steps.cfg.outputs.google }}
         run: |
           set -euo pipefail
           if [ -n "${KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
@@ -520,6 +524,23 @@ jobs:
               echo "ℹ️ SHA-1 pembanding tidak tersedia (variable \`EXISTING_SHA1\` kosong)."
             fi
             echo ""
+            if [ -z "${GOOGLE_CLIENT_EFFECTIVE:-}" ]; then
+              echo "## ⛔ LOGIN GOOGLE AKAN GAGAL: CLIENT ID WEB KOSONG"
+              echo ""
+              echo "APK ini ditanam dengan \`GOOGLE_WEB_CLIENT_ID\` **kosong**. Google akan"
+              echo "menolak setiap percobaan masuk dengan \`DEVELOPER_ERROR\` (kode 10) —"
+              echo "gejala yang sama dengan package name/SHA-1 yang salah, jadi mudah"
+              echo "salah diagnosis."
+              echo ""
+              echo "Isi secret/variable \`GOOGLE_WEB_CLIENT_ID\` dengan **OAuth client ID"
+              echo "tipe Web** (bukan Android), lalu bangun ulang."
+              echo ""
+              echo "::warning::GOOGLE_WEB_CLIENT_ID kosong — login Google akan gagal (DEVELOPER_ERROR)."
+              echo ""
+            else
+              echo "Client ID Web ditanam: \`...${GOOGLE_CLIENT_EFFECTIVE: -28}\`"
+              echo ""
+            fi
             echo "Cocokkan nilai di atas dengan:"
             echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`com.miyochat.app\`)"
             echo "- **Firebase** → Project settings → Your apps → SHA-1"
