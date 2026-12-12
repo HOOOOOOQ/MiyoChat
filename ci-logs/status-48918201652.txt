@@ -1,0 +1,6 @@
+run: https://github.com/HOOOOOOQ/MiyoChat/actions/runs/48918201652
+
+server: 3902d0b2
+state: offline
+HILANG: package.json, src, scripts, .env
+TAHAP: payload TIDAK ada dan berkas belum lengkap.
