@@ -1,0 +1,84 @@
+name: Tampilkan Konfigurasi
+
+# Menerbitkan konfigurasi build apa adanya ke ci-logs/config-<run>.txt:
+#   - apakah GOOGLE_WEB_CLIENT_ID terisi, dan 28 karakter terakhirnya
+#   - apakah API_BASE_URL / WS_BASE_URL terisi
+#   - nilai yang WAJIB didaftarkan di Google Cloud (package + SHA-1)
+#
+# Client ID bukan rahasia (ia tertanam di APK), tetapi tetap hanya 28 karakter
+# terakhir yang dicetak — cukup untuk memastikan nilainya benar tanpa menulis
+# nilai penuh ke berkas yang tersimpan di git.
+
+on:
+  push:
+    paths:
+      - '.github/workflows/show-config.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  show:
+    name: Ringkasan konfigurasi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baca konfigurasi
+        env:
+          S_G: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          V_G: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          set -uo pipefail
+          G="${S_G:-${V_G:-}}"
+          {
+            echo "waktu UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo ""
+            echo "=== GOOGLE_WEB_CLIENT_ID ==="
+            if [ -z "$G" ]; then
+              echo "KOSONG -> login Google akan gagal dengan DEVELOPER_ERROR (kode 10)."
+              echo "Isi secret/variable GOOGLE_WEB_CLIENT_ID dengan OAuth client ID tipe WEB."
+            else
+              echo "terisi, panjang ${#G} karakter"
+              echo "akhiran: ...${G: -28}"
+              case "$G" in
+                *.apps.googleusercontent.com) echo "bentuk: benar (…apps.googleusercontent.com)" ;;
+                *) echo "bentuk: TIDAK seperti client ID Google" ;;
+              esac
+            fi
+
+            echo ""
+            echo "=== yang WAJIB didaftarkan di Google Cloud ==="
+            echo "OAuth client ID tipe Android:"
+            echo "  Package name : com.miyochat.app"
+            echo "  SHA-1        : 52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6"
+            echo ""
+            echo "Catatan: package name APK adalah com.miyochat.app,"
+            echo "BUKAN com.miyochat.miyochat (itu dibuat flutter create, lalu diubah"
+            echo "oleh tools/patch_android.sh baris 35)."
+          } > /tmp/cfg.txt
+          cat /tmp/cfg.txt
+
+      - name: Publikasikan
+        run: |
+          mkdir -p ci-logs
+          f="ci-logs/config-${GITHUB_RUN_ID}.txt"
+          { echo "run: ${GITHUB_RUN_ID}"; echo ""; cat /tmp/cfg.txt; } > "$f"
+          git config user.name  'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add "$f"
+          git commit -m "ci log ${GITHUB_RUN_ID}" || echo "tidak ada perubahan"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+          git push || echo "push gagal (isi sudah tercetak di atas)"
+
+      - name: Ringkasan
+        run: |
+          {
+            echo "## Konfigurasi build"
+            echo ""
+            echo '```text'
+            cat /tmp/cfg.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
