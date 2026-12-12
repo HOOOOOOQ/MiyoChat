@@ -1,0 +1,13 @@
+=== konfigurasi GitHub ===
+CLOUDFLARE_TUNNEL_TOKEN        terisi: ya
+CLOUDFLARE_TUNNEL_ID           terisi: tidak
+CLOUDFLARE_HOSTNAME            terisi: tidak
+CLOUDFLARE_TUNNEL_CREDENTIALS  terisi: ya (236 karakter)
+panjang TID: 0 | panjang HOST: 0
+
+=== .env di server ===
+HTTP: 200
+CLOUDFLARE_TUNNEL_CREDENTIALS -> ADA ISI (236 karakter)
+
+=== bin/ di server ===
+(folder kosong / belum ada)
