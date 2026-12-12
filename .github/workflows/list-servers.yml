@@ -15,7 +15,7 @@ on:
       - '.github/workflows/list-servers.yml'
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -81,7 +81,28 @@ jobs:
           cat "$OUT"
           { echo "## Server di panel"; echo '```text'; cat "$OUT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Simpan hasil sebagai artifact
+      - name: Simpan ringkasan ke ci-logs (tanpa domain)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Hanya "identifier . nama . status": cukup untuk memilih server yang
+          # benar. Domain panel dan nilai PTERO_SERVER_ID TIDAK ditulis.
+          {
+            echo "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${RUN_ID}"
+            echo ""
+            grep -E '^(jumlah server|identifier \. |[0-9a-f]{8} \. )' /tmp/servers.txt 2>/dev/null \
+              || echo "(tidak ada daftar)"
+          } > /tmp/ringkas.txt
+          gh api -X PUT "repos/${{ github.repository }}/contents/ci-logs/servers-${RUN_ID}.txt" \
+            -f message="daftar server ${RUN_ID}" \
+            -f content="$(base64 -w0 /tmp/ringkas.txt)" -f branch="main" \
+            || echo "::warning::pencatatan opsional gagal"
+
+      - name: Simpan hasil lengkap sebagai artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
