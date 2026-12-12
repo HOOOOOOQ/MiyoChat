@@ -1,0 +1,19 @@
+run: 48942807323
+host: api.miyo.my.id
+
+=== 1. GET /api/health ===
+HTTP 200
+body: {"ok":true,"service":"miyochat-api","time":"2026-12-12T06:40:33.359Z","features":{"push":false,"e2ee":"x25519+aes-256-gcm"}}
+hasil: PASS
+
+=== 2. CORS preflight dari https://miyochat.vercel.app ===
+HTTP/2 204 
+access-control-allow-credentials: true
+access-control-allow-headers: Content-Type,Authorization
+access-control-allow-methods: GET,POST,PATCH,PUT,DELETE,OPTIONS
+access-control-allow-origin: https://miyochat.vercel.app
+access-control-expose-headers: Retry-After,RateLimit-Reset
+access-control-max-age: 600
+
+=== 3. WebSocket handshake wss://api.miyo.my.id/ws ===
+PASS: server menerima upgrade (HTTP 101)
