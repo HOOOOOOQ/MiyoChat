@@ -1,0 +1,17 @@
+run: 48946077192
+
+waktu UTC: 2026-12-12 07:16:58
+
+=== GOOGLE_WEB_CLIENT_ID ===
+terisi, panjang 72 karakter
+akhiran: ...u.apps.googleusercontent.com
+bentuk: benar (…apps.googleusercontent.com)
+
+=== yang WAJIB didaftarkan di Google Cloud ===
+OAuth client ID tipe Android:
+  Package name : com.miyochat.app
+  SHA-1        : 52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6
+
+Catatan: package name APK adalah com.miyochat.app,
+BUKAN com.miyochat.miyochat (itu dibuat flutter create, lalu diubah
+oleh tools/patch_android.sh baris 35).
