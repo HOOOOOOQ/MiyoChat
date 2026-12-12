@@ -4,6 +4,7 @@ import '../config/app_config.dart';
 import 'api_service.dart';
 import 'e2ee_service.dart';
 import 'secure_store.dart';
+import 'google_sign_in_error.dart';
 
 /// Hasil login: token + informasi user + deviceId.
 class AuthSession {
@@ -45,12 +46,22 @@ class SessionService {
     if (AppConfig.googleWebClientId.isEmpty) {
       throw ApiException(0, 'GOOGLE_WEB_CLIENT_ID belum dikonfigurasi pada build ini.');
     }
+    // signIn() melempar PlatformException bila konfigurasi OAuth salah. Diteruskan
+    // apa adanya: AuthController-lah yang menerjemahkannya lewat
+    // GoogleSignInError, karena di sanalah pesan untuk pengguna disusun.
     final account = await google.signIn();
     if (account == null) return null; // pengguna membatalkan
     final auth = await account.authentication;
     final idToken = auth.idToken;
     if (idToken == null) {
-      throw ApiException(0, 'Google tidak memberi ID token. Periksa SHA-1 & package name.');
+      throw ApiException(
+        0,
+        'Google tidak memberi ID token.\n\n'
+            'Daftarkan di Google Cloud Console → Credentials → OAuth client ID Android:\n'
+            '• Package name: ${GoogleSignInError.applicationId}\n'
+            '• SHA-1: harus sama dengan sertifikat APK ini (lihat ci-logs build)\n'
+            '• Client ID Web: dipakai sebagai serverClientId saat build',
+      );
     }
     final result = await ApiService.instance.post(
       '/auth/google',

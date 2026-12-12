@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/google_sign_in_error.dart';
 import '../services/push_service.dart';
 import '../services/session.dart';
 
@@ -56,7 +57,10 @@ class AuthController extends ChangeNotifier {
     } on ApiException catch (error) {
       _error = error.message;
     } catch (error) {
-      _error = error.toString();
+      // PlatformException mentah ("p1.b: 10") tidak berarti apa pun bagi
+      // pengguna. Terjemahkan bila dikenali; kalau tidak, tampilkan apa adanya
+      // supaya tetap ada jejak untuk dilaporkan.
+      _error = GoogleSignInError.describe(error) ?? error.toString();
     }
     notifyListeners();
     if (_status == AuthStatus.signedIn) unawaited(_setupPush());
