@@ -193,24 +193,95 @@ Aplikasi Android versi release **menolak** `http://` dan `ws://` (Android memblo
 cleartext traffic). Jadi `API_BASE_URL` harus `https://…` dan `WS_BASE_URL` harus `wss://…`.
 Pterodactyl memberikan **IP:port** mentah, bukan domain, sehingga perlu satu lapisan tambahan.
 
-### Pilihan 1 — Cloudflare Tunnel (tanpa buka port, tanpa domain baru)
+### Pilihan 1 — Cloudflare Tunnel (disarankan)
 
-Cocok bila panel hanya memberi IP:port dan Anda tidak ingin menyentuh firewall.
+Cocok untuk panel Pterodactyl: tanpa membuka port, tanpa SSH, tanpa VPS tambahan.
+`cloudflared` berjalan **di dalam container** di samping aplikasi.
 
-1. Beli/pakai domain apa pun yang sudah memakai Cloudflare sebagai DNS (domain murah sudah cukup).
-2. Di mesin yang bisa menjangkau port server (boleh VPS kecil, boleh server itu sendiri):
-   ```bash
-   cloudflared tunnel login
-   cloudflared tunnel create miyochat
-   cloudflared tunnel route dns miyochat api.domain-anda.com
-   cloudflared tunnel run --url http://IP:PORT miyochat
-   ```
-3. Hasilnya `https://api.domain-anda.com` → diteruskan ke `http://IP:PORT` Anda.
-   WebSocket otomatis didukung Cloudflare.
-4. `API_BASE_URL=https://api.domain-anda.com/api`, `WS_BASE_URL=wss://api.domain-anda.com/ws`.
+Server sudah punya dukungan bawaan: `npm start` menjalankan
+`scripts/start-with-tunnel.mjs`, yang mengunduh `cloudflared` sekali lalu
+menjalankannya bila variabel tunnel diisi. Bila tidak diisi, server tetap jalan
+tanpa HTTPS (hanya ada peringatan di console).
 
-> Cloudflare gratis membatasi ukuran unggahan (100 MB) — di atas `MAX_UPLOAD_BYTES` default
-> (10 MB), jadi tidak masalah.
+#### Langkah A — buat tunnel di dashboard Cloudflare
+
+1. Buka **Cloudflare Zero Trust** → **Networks** → **Tunnels** → **Create a tunnel**.
+2. Pilih **Cloudflared**, beri nama mis. `miyochat`.
+3. Di halaman **Install connector**, salin **token** yang ditampilkan
+   (bentuknya panjang, berawalan `eyJ...`). Jangan tempel di chat atau screenshot.
+4. Lanjut ke tab **Public Hostname** → **Add a public hostname**:
+   - **Subdomain**: `api`
+   - **Domain**: `notmemc.my.id` (domain Anda)
+   - **Type**: `HTTP`
+   - **URL**: `localhost:7833`
+     > Port harus sama dengan yang tercetak di console panel:
+     > `MiyoChat API listening on http://0.0.0.0:7833`.
+     > Bila panel memberi port lain, sesuaikan.
+5. **Save**.
+
+#### Langkah B — simpan token sebagai secret GitHub
+
+Settings → Secrets and variables → Actions → **New repository secret**:
+
+| Nama | Isi |
+|---|---|
+| `CLOUDFLARE_TUNNEL_TOKEN` | token dari langkah A.3 |
+
+#### Langkah C — deploy dan verifikasi
+
+Jalankan workflow **Deploy Server** (atau push perubahan `server/**`).
+Setelah itu buka console panel; bila berhasil akan muncul:
+
+```text
+[tunnel] mengunduh cloudflared (sekali saja, ±40 MB)
+[tunnel] cloudflared siap (cloudflared version ...)
+[tunnel] menjalankan tunnel mode token (dashboard)
+... Registered tunnel connection
+MiyoChat API listening on http://0.0.0.0:7833
+```
+
+Lalu uji dari sisi publik:
+
+```bash
+curl -sS https://api.notmemc.my.id/api/health
+```
+
+Harus membalas `200` dengan JSON berisi status server.
+
+#### Langkah D — isi API_BASE_URL dan WS_BASE_URL
+
+Setelah health membalas 200:
+
+| Nama | Nilai |
+|---|---|
+| `API_BASE_URL` | `https://api.notmemc.my.id/api` |
+| `WS_BASE_URL` | `wss://api.notmemc.my.id/ws` |
+
+Keduanya boleh berupa **Variable** (bukan secret) karena bukan rahasia.
+Setelah itu jalankan **Build APK** — APK akan langsung bisa login.
+
+#### Mode kredensial (tanpa dashboard)
+
+Bila Anda lebih suka mengatur semuanya dari secret:
+
+| Nama | Isi |
+|---|---|
+| `CLOUDFLARE_TUNNEL_ID` | UUID tunnel (variable) |
+| `CLOUDFLARE_TUNNEL_CREDENTIALS` | isi berkas `<uuid>.json` sebagai base64 (secret) |
+| `CLOUDFLARE_HOSTNAME` | `api.notmemc.my.id` (variable) |
+
+Skrip akan menulis `cloudflared-config.yml` sendiri (mode 600) dan memakai
+berkas kredensial sementara.
+
+#### Catatan penting
+
+- **WebSocket** didukung Cloudflare Tunnel tanpa konfigurasi tambahan.
+- Token tunnel adalah **kredensial**: hanya simpan sebagai GitHub Secret.
+  Bila bocor, hapus tunnel di dashboard dan buat yang baru.
+- Batas unggahan Cloudflare gratis 100 MB, di atas `MAX_UPLOAD_BYTES` (10 MB).
+- `cloudflared` diunduh sekali ke `server/bin/` dan tidak ikut git.
+- Bila unduhan gagal (jaringan/disk), server **tetap menyala** tanpa HTTPS dan
+  alasannya dicetak di console — bukan crash.
 
 ### Pilihan 2 — domain + reverse proxy (Nginx/Caddy) di VPS
 

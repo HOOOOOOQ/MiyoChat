@@ -121,7 +121,14 @@ const ENV_SPEC = [
   { key: 'MAX_UPLOAD_BYTES', required: false, optional: true },
   { key: 'MEDIA_URL_TTL_SECONDS', required: false, optional: true },
   { key: 'WS_PATH', required: false, optional: true },
-  { key: 'RATE_LIMIT_MAX', required: false, optional: true }
+  { key: 'RATE_LIMIT_MAX', required: false, optional: true },
+  // --- Cloudflare Tunnel (opsional) ---
+  // Bila token diisi, server menjalankan cloudflared di samping aplikasi
+  // sehingga alamat publik memakai HTTPS tanpa membuka port.
+  { key: 'CLOUDFLARE_TUNNEL_TOKEN', required: false, optional: true },
+  { key: 'CLOUDFLARE_TUNNEL_ID', required: false, optional: true },
+  { key: 'CLOUDFLARE_TUNNEL_CREDENTIALS', required: false, optional: true },
+  { key: 'CLOUDFLARE_HOSTNAME', required: false, optional: true }
 ];
 
 function buildEnvFile(env) {
@@ -561,7 +568,7 @@ async function main() {
   //
   //    Server mengekstraknya sendiri saat start lewat server/scripts/prestart.mjs
   //    (lihat Startup Command di Summary / docs/DEPLOYMENT.md).
-  // 2a. Kirim `scripts/prestart.mjs` sebagai berkas MANDIRI.
+  // 2a. Kirim SEMUA skrip di server/scripts/ sebagai berkas MANDIRI.
   //
   //     Masalah ayam-dan-telur: Startup Command memanggil
   //     `node scripts/prestart.mjs`, tetapi berkas itu ada DI DALAM payload
@@ -570,27 +577,36 @@ async function main() {
   //       Error: Cannot find module '/home/container/scripts/prestart.mjs'
   //     dan server crash sebelum sempat mengekstrak apa pun.
   //
-  //     Berkas ini bukan rahasia (hanya logika ekstraksi + npm ci), jadi
+  //     Semua skrip dikirim (bukan hanya prestart) karena `npm start` juga
+  //     memanggil start-with-tunnel.mjs. Kalau salah satu tertinggal,
+  //     kegagalannya sama persis.
+  //
+  //     Berkas ini bukan rahasia (logika ekstraksi, npm ci, dan tunnel), jadi
   //     aman ditulis sebagai teks biasa lewat files/write.
-  log('mengirim scripts/prestart.mjs (agar bisa dijalankan sebelum ekstraksi)');
+  const scriptNames = fs
+    .readdirSync(path.join(SERVER_DIR, 'scripts'))
+    .filter((name) => name.endsWith('.mjs'));
+  log(`mengirim ${scriptNames.length} skrip lebih dulu: ${scriptNames.join(', ')}`);
   await ensureFolder(panelUrl, apiKey, server.identifier, '/', 'scripts');
-  await writeRemoteFile(
-    panelUrl,
-    apiKey,
-    server.identifier,
-    '/scripts/prestart.mjs',
-    fs.readFileSync(path.join(SERVER_DIR, 'scripts', 'prestart.mjs'), 'utf8')
-  );
+  for (const name of scriptNames) {
+    await writeRemoteFile(
+      panelUrl,
+      apiKey,
+      server.identifier,
+      `/scripts/${name}`,
+      fs.readFileSync(path.join(SERVER_DIR, 'scripts', name), 'utf8')
+    );
+  }
   const scriptCheck = await listDirectory(panelUrl, apiKey, server.identifier, '/scripts').catch(() => []);
-  const scriptThere = scriptCheck.some((f) => f.name === 'prestart.mjs');
-  if (!scriptThere) {
+  const missingScripts = scriptNames.filter((name) => !scriptCheck.some((f) => f.name === name));
+  if (missingScripts.length) {
     throw new Error(
-      'scripts/prestart.mjs tidak terlihat setelah files/write. Startup Command ' +
-        '"node scripts/prestart.mjs" akan gagal. Isi folder: ' +
+      `Skrip tidak terlihat setelah files/write: ${missingScripts.join(', ')}. ` +
+        'Startup Command akan gagal. Isi folder: ' +
         (scriptCheck.map((f) => f.name).join(', ') || 'kosong')
     );
   }
-  log('scripts/prestart.mjs siap');
+  log(`skrip siap: ${scriptNames.join(', ')}`);
 
   log('mengirim paket sebagai payload base64 lewat files/write');
   const base64 = fs.readFileSync(archive).toString('base64');

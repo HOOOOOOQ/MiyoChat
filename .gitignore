@@ -58,3 +58,8 @@ SHA-1-SHA-256.txt
 # Lockfile renderer SVG: dihasilkan `npm install` di tools/build_assets.sh,
 # sengaja tidak dilacak (repo hanya menyimpan package.json).
 tools/render/package-lock.json
+
+# Cloudflare Tunnel: binari diunduh saat runtime, kredensial bersifat rahasia.
+server/bin/
+cloudflared-config.yml
+.cloudflared-credentials.json
