@@ -25,6 +25,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 
+// WAJIB: skrip ini dijalankan sebagai proses terpisah (`node scripts/...`),
+// jadi TIDAK mewarisi pembacaan .env yang dilakukan src/config.js. Tanpa baris
+// ini seluruh variabel CLOUDFLARE_* terbaca kosong meski .env di server sudah
+// berisi, dan tunnel tidak pernah dinyalakan.
+import 'dotenv/config';
+
 const ROOT = process.cwd();
 const BIN = path.join(ROOT, 'bin', 'cloudflared');
 const BIN_URL =
