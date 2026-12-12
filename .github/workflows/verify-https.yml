@@ -1,0 +1,119 @@
+name: Verifikasi HTTPS
+
+# Membuktikan tahap 4 bekerja dari internet sungguhan (runner GitHub), bukan
+# dari sandbox pengembangan yang dibatasi allowlist keluar.
+#
+# Memeriksa tiga hal yang benar-benar dipakai aplikasi:
+#   1. /api/health  -> 200 dan {"ok":true}
+#   2. CORS         -> preflight dari origin web tidak ditolak
+#   3. WebSocket    -> handshake wss:// diterima server (bukan diblokir tunnel)
+#
+# Hanya membaca. Tanpa secret.
+
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-https.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  HOST_NAME: api.miyo.my.id
+  WEB_ORIGIN: https://miyochat.vercel.app
+
+jobs:
+  verify:
+    name: health + CORS + WebSocket
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Periksa API, CORS, WebSocket
+        run: |
+          set -uo pipefail
+          out=/tmp/verif.txt
+          : > "$out"
+
+          echo "=== 1. GET /api/health ===" | tee -a "$out"
+          kode=$(curl -4 -sS -o /tmp/health.json -w '%{http_code}' \
+            --max-time 20 "https://$HOST_NAME/api/health" 2>>"$out" || echo 000)
+          echo "HTTP $kode" | tee -a "$out"
+          echo "body: $(head -c 300 /tmp/health.json 2>/dev/null)" | tee -a "$out"
+          if [ "$kode" = "200" ] && grep -q '"ok":true' /tmp/health.json 2>/dev/null; then
+            echo "hasil: PASS" | tee -a "$out"
+          else
+            echo "hasil: GAGAL" | tee -a "$out"
+          fi
+
+          echo "" | tee -a "$out"
+          echo "=== 2. CORS preflight dari $WEB_ORIGIN ===" | tee -a "$out"
+          curl -4 -sS -o /dev/null -D /tmp/cors.h -X OPTIONS \
+            --max-time 20 \
+            -H "Origin: $WEB_ORIGIN" \
+            -H 'Access-Control-Request-Method: POST' \
+            -H 'Access-Control-Request-Headers: authorization,content-type' \
+            "https://$HOST_NAME/api/auth/google" 2>>"$out" || true
+          head -1 /tmp/cors.h 2>/dev/null | tee -a "$out"
+          grep -i '^access-control-' /tmp/cors.h 2>/dev/null | tee -a "$out" \
+            || echo "  (tidak ada header Access-Control-*)" | tee -a "$out"
+
+          echo "" | tee -a "$out"
+          echo "=== 3. WebSocket handshake wss://$HOST_NAME/ws ===" | tee -a "$out"
+          # Skrip ini diuji di sandbox terhadap dua mock: server yang menerima
+          # upgrade (PASS 101) dan yang menolak (GAGAL 401). Memakai CommonJS
+          # karena `node -e` tidak memakai mode ESM.
+          UJI_HOST="$HOST_NAME" node -e '
+            const https = require("node:https");
+            const crypto = require("node:crypto");
+            const key = crypto.randomBytes(16).toString("base64");
+            const req = https.request({
+              host: process.env.UJI_HOST,
+              port: 443,
+              path: "/ws",
+              headers: {
+                Connection: "Upgrade",
+                Upgrade: "websocket",
+                "Sec-WebSocket-Key": key,
+                "Sec-WebSocket-Version": "13"
+              }
+            });
+            let selesai = false;
+            const tutup = (pesan) => { if (selesai) return; selesai = true; console.log(pesan); req.destroy(); };
+            req.on("upgrade", (res) => tutup("PASS: server menerima upgrade (HTTP " + res.statusCode + ")"));
+            req.on("response", (res) => tutup("GAGAL: server menolak upgrade (HTTP " + res.statusCode + ")"));
+            req.on("error", (e) => tutup("GAGAL: " + (e.code || e.message)));
+            req.setTimeout(15000, () => tutup("GAGAL: batas waktu 15s"));
+            req.end();
+          ' 2>&1 | tee -a "$out"
+
+      - name: Publikasikan hasil
+        if: always()
+        run: |
+          mkdir -p ci-logs
+          f="ci-logs/https-${GITHUB_RUN_ID}.txt"
+          { echo "run: ${GITHUB_RUN_ID}"; echo "host: $HOST_NAME"; echo ""; cat /tmp/verif.txt; } > "$f"
+          cat "$f"
+          git config user.name  'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add "$f"
+          git commit -m "ci log ${GITHUB_RUN_ID}" || echo "tidak ada perubahan"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+          git push || echo "push gagal (log sudah tercetak)"
+
+      - name: Ringkasan
+        if: always()
+        run: |
+          {
+            echo "## Verifikasi \`$HOST_NAME\`"
+            echo ""
+            echo '```text'
+            cat /tmp/verif.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
