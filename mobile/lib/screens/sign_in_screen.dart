@@ -117,6 +117,23 @@ class SignInScreen extends StatelessWidget {
                             style: const TextStyle(color: Color(0xFFE5484D), fontSize: 12.5),
                           ),
                         ],
+                        // Konfigurasi yang benar-benar tertanam di APK ini.
+                        // Dibaca dari HP, bukan dari berkas build: inilah
+                        // satu-satunya cara memastikan APK mana yang terpasang
+                        // dan client ID apa yang dipakainya. Bukan rahasia —
+                        // nilainya sudah ada di dalam APK.
+                        const SizedBox(height: 10),
+                        SelectableText(
+                          'APK ini: ${AppConfig.googleWebClientId.isEmpty ? '(client ID kosong)' : 'project ${AppConfig.googleWebClientId.split('-').first}'}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.muted, fontSize: 10.5),
+                        ),
+                        if (AppConfig.googleWebClientId.isNotEmpty)
+                          SelectableText(
+                            AppConfig.googleWebClientId,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: theme.muted, fontSize: 9),
+                          ),
                         const SizedBox(height: 14),
                         Text(
                           'Kami tidak meminta password. Kunci pesan hanya ada di perangkat ini.',

@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import '../config/app_config.dart';
+
 /// Menerjemahkan kegagalan Google Sign-In menjadi pesan yang bisa ditindak.
 ///
 /// Tanpa ini, pengguna melihat `PlatformException(sign_in_failed, p1.b: 10,
@@ -20,6 +22,27 @@ class GoogleSignInError {
   /// Android. Nilai ini diubah oleh tools/patch_android.sh (APP_ID).
   static const String applicationId = 'com.miyochat.app';
 
+  /// Client ID Web yang benar-benar tertanam di APK ini, atau penanda bila
+  /// kosong. Bukan rahasia: nilai ini sudah ada di dalam APK yang dibagikan.
+  ///
+  /// Ditampilkan utuh dengan sengaja — inilah satu-satunya cara memastikan
+  /// APK yang terpasang memakai client ID yang benar, tanpa menebak dari
+  /// berkas build.
+  static String describeClientId() {
+    final id = AppConfig.googleWebClientId;
+    if (id.isEmpty) return '(KOSONG - build tanpa GOOGLE_WEB_CLIENT_ID)';
+    return id;
+  }
+
+  /// Nomor project Google dari client ID (bagian sebelum tanda hubung).
+  /// Client ID Android harus berada di project dengan nomor ini.
+  static String projectNumber() {
+    final id = AppConfig.googleWebClientId;
+    if (id.isEmpty) return '-';
+    final dash = id.indexOf('-');
+    return dash > 0 ? id.substring(0, dash) : '(format tidak dikenal)';
+  }
+
   /// Menerjemahkan error menjadi pesan siap tampil, atau null bila bukan
   /// kegagalan yang dikenal (biar pemanggil memakai pesan aslinya).
   static String? describe(Object error) {
@@ -34,12 +57,16 @@ class GoogleSignInError {
         kode == 'sign_in_failed' && detail.contains('10');
 
     if (developerError) {
+      // Mencetak konfigurasi APK itu sendiri. Tanpa ini, kita hanya bisa
+      // menebak APK mana yang terpasang dan client ID apa yang tertanam di
+      // dalamnya — dan tebakan sudah terbukti menghabiskan banyak putaran.
       return 'Google menolak aplikasi ini (DEVELOPER_ERROR).\n\n'
-          'Daftarkan di Google Cloud Console → APIs & Services → Credentials:\n'
-          '• OAuth client ID tipe Android\n'
-          '• Package name: $applicationId\n'
-          '• SHA-1: lihat nilai di halaman build (ci-logs), harus sama persis\n\n'
-          'Lalu unduh ulang APK. Tidak perlu menunggu — perubahan berlaku segera.';
+          'Data dari APK yang sedang berjalan:\n'
+          '• Package name : $applicationId\n'
+          '• Client ID Web: ${describeClientId()}\n'
+          '• Nomor proyek: ${projectNumber()}\n\n'
+          'Client ID Android harus berada di project bernomor SAMA, dengan\n'
+          'package name di atas dan SHA-1 sertifikat APK ini.';
     }
 
     return switch (kode) {
