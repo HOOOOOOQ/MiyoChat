@@ -105,11 +105,18 @@ jobs:
           # Alamat server TIDAK boleh ditebak: APK dengan alamat palsu membuat
           # pengguna melihat "gagal terhubung" tanpa penjelasan. Kosong = build
           # tetap jalan, tetapi dinyatakan belum bisa login.
-          API="${I_API:-${S_API:-${V_API:-}}}"
+          #
+          # BAWAAN PRODUKSI: server MiyoChat sudah terpasang dan terbukti
+          # melayani HTTPS (diperiksa dari runner, bukan dari sandbox — lihat
+          # ci-logs/host-*.txt: HTTP/2 200, {"ok":true}). Tanpa bawaan ini,
+          # setiap build dari main menghasilkan APK yang tidak bisa login
+          # sampai seseorang mengisi Variables/Secrets secara manual.
+          # Override tetap didahulukan: input -> secret -> variable.
+          API="${I_API:-${S_API:-${V_API:-https://api.miyo.my.id/api}}}"
           if [ -n "$API" ]; then
             WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
           else
-            WS="${S_WS:-${V_WS:-}}"
+            WS="${S_WS:-${V_WS:-wss://api.miyo.my.id/ws}}"
           fi
           GOOGLE="${I_GOOGLE:-${S_GOOGLE:-${V_GOOGLE:-}}}"
           echo "api=$API" >> "$GITHUB_OUTPUT"
