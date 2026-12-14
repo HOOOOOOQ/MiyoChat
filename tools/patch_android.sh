@@ -909,9 +909,34 @@ if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
     warn "GOOGLE_SERVICES_JSON_BASE64 tidak bisa di-decode — FCM dinonaktifkan"
     rm -f "$ANDROID_DIR/app/google-services.json"
   elif ! grep -q '"package_name"' "$ANDROID_DIR/app/google-services.json"; then
-    warn "google-services.json terlihat tidak valid — FCM mungkin gagal diinisialisasi"
+    warn "google-services.json terlihat tidak valid — FCM dinonaktifkan"
+    rm -f "$ANDROID_DIR/app/google-services.json"
+  elif ! grep -q "\"package_name\"[[:space:]]*:[[:space:]]*\"$APP_ID\"" "$ANDROID_DIR/app/google-services.json"; then
+    # INI PENTING: plugin Google Services menolak build dengan
+    #   "No matching client found for package name '<APP_ID>'"
+    # bila google-services.json masih milik package lain. Lebih baik FCM mati
+    # (fitur opsional) daripada seluruh APK gagal dibangun — terutama setelah
+    # package name berganti, karena secret lama otomatis tidak cocok lagi.
+    warn "google-services.json TIDAK memuat package '$APP_ID' (milik package lain) — FCM dinonaktifkan, APK tetap dibangun"
+    rm -f "$ANDROID_DIR/app/google-services.json"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      {
+        echo ""
+        echo "### ⚠️ google-services.json tidak cocok"
+        echo ""
+        echo "Secret \`GOOGLE_SERVICES_JSON_BASE64\` berisi konfigurasi untuk"
+        echo "package lain, bukan \`$APP_ID\`. Plugin Google Services akan"
+        echo "menggagalkan build, jadi FCM dinonaktifkan untuk build ini."
+        echo ""
+        echo "Login Google **tetap berjalan** — ia memakai OAuth client, bukan"
+        echo "file ini. Hanya push notification yang nonaktif."
+        echo ""
+        echo "Perbaikan: unduh \`google-services.json\` dari Firebase untuk app"
+        echo "dengan package \`$APP_ID\`, lalu perbarui secret itu."
+      } >> "$GITHUB_STEP_SUMMARY"
+    fi
   else
-    log "google-services.json dipasang dari secret"
+    log "google-services.json dipasang dari secret (package cocok: $APP_ID)"
   fi
 elif [ -f "$ANDROID_DIR/app/google-services.json" ]; then
   warn "GOOGLE_SERVICES_JSON_BASE64 kosong — memakai google-services.json yang sudah ada"
