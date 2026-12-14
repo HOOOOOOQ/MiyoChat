@@ -253,7 +253,7 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           # Ditanamkan ke APK agar aplikasi bisa melaporkan sidik jari
           # sertifikatnya sendiri saat login gagal.
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -382,7 +382,7 @@ jobs:
           API_BASE_URL: ${{ steps.cfg.outputs.api }}
           WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
           GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
         run: |
           set -uo pipefail
           set +e
@@ -434,7 +434,7 @@ jobs:
           KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
           # SHA-1 yang terdaftar di Firebase / OAuth Android. Boleh ditimpa
           # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
-          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 }}
           API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
           # Client ID Web yang DITANAM di APK ini. Bila kosong, Google menolak
           # dengan DEVELOPER_ERROR (kode 10) — gejala persis seperti package
@@ -505,7 +505,7 @@ jobs:
             echo "## 📱 APK MiyoChat siap"
             echo ""
             echo '```text'
-            echo "Package name : com.miyochat.app"
+            echo "Package name : apps.miyochat.my.id"
             echo "Signer DN    : $DN"
             echo "SHA-1        : $SHA1"
             echo "SHA-256      : $SHA256"
@@ -547,7 +547,7 @@ jobs:
               echo ""
             fi
             echo "Cocokkan nilai di atas dengan:"
-            echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`com.miyochat.app\`)"
+            echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`apps.miyochat.my.id\`)"
             echo "- **Firebase** → Project settings → Your apps → SHA-1"
             echo ""
             echo "Bila berbeda dari yang terdaftar, Google Sign-In akan gagal dengan DEVELOPER_ERROR (kode 10)."

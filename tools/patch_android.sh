@@ -4,7 +4,7 @@
 # IDEMPOTEN: aman dijalankan berkali-kali; setiap blok ditandai dengan marker.
 #
 # Yang dilakukan:
-#   1. applicationId = com.miyochat.app  (namespace tetap, MainActivity aman)
+#   1. applicationId + namespace = apps.miyochat.my.id (KEDUANYA harus sama)
 #   2. minSdk 23
 #   3. Permission INTERNET, CAMERA, POST_NOTIFICATIONS (+ media Android 13)
 #   4. Deep link miyochat://link (untuk QR pairing)
@@ -37,7 +37,7 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   printf 'CERT_SHA1=%s\n' "${CERT_SHA1}" >> "$GITHUB_ENV"
 fi
 
-APP_ID="com.miyochat.app"
+APP_ID="apps.miyochat.my.id"
 
 # SHA-1 sertifikat yang dipakai menandatangani APK ini, ditanamkan ke aplikasi
 # lewat --dart-define. Tujuannya agar APLIKASI bisa melaporkan sidik jari
@@ -134,6 +134,21 @@ src = re.sub(
     r'(?m)^(\s*)applicationId\s*(=|)\s*"[^"]*"',
     (lambda m: f'{m.group(1)}applicationId = "{app_id}"') if kts
     else (lambda m: f'{m.group(1)}applicationId "{app_id}"'),
+    src,
+    count=1,
+)
+
+# namespace — WAJIB ikut berubah bila applicationId berubah.
+#
+# namespace menentukan lokasi kelas R (R adalah kelas generated di
+# <namespace>.R). Kalau applicationId diubah tetapi namespace dibiarkan,
+# MainActivity tetap dikompilasi terhadap namespace lama sehingga build gagal
+# dengan "cannot find symbol: R" atau, lebih membingungkan, berhasil tetapi
+# manifest menunjuk aktivitas yang tidak ada. Keduanya harus sama.
+src = re.sub(
+    r'(?m)^(\s*)namespace\s*(=|)\s*"[^"]*"',
+    (lambda m: f'{m.group(1)}namespace = "{app_id}"') if kts
+    else (lambda m: f'{m.group(1)}namespace "{app_id}"'),
     src,
     count=1,
 )

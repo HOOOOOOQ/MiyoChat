@@ -20,7 +20,7 @@ class GoogleSignInError {
 
   /// applicationId APK. HARUS sama dengan package name di OAuth client ID
   /// Android. Nilai ini diubah oleh tools/patch_android.sh (APP_ID).
-  static const String applicationId = 'com.miyochat.app';
+  static const String applicationId = 'apps.miyochat.my.id';
 
   /// Client ID Web yang benar-benar tertanam di APK ini, atau penanda bila
   /// kosong. Bukan rahasia: nilai ini sudah ada di dalam APK yang dibagikan.
