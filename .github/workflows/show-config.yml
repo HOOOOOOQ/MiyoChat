@@ -30,6 +30,7 @@ jobs:
         env:
           S_G: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
           V_G: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          V_SHA: ${{ vars.EXISTING_SHA1 }}
         run: |
           set -uo pipefail
           G="${S_G:-${V_G:-}}"
@@ -56,8 +57,12 @@ jobs:
             echo ""
             echo "=== yang WAJIB didaftarkan di Google Cloud ==="
             echo "OAuth client ID tipe Android:"
-            echo "  Package name : com.miyochat.app"
-            echo "  SHA-1        : 52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6"
+            echo "  Package name : apps.miyochat.my.id"
+            if [ -n "${V_SHA:-}" ]; then
+              echo "  SHA-1        : $V_SHA"
+            else
+              echo "  SHA-1        : (kosong — isi variable EXISTING_SHA1 dengan SHA-1 keystore BARU)"
+            fi
             echo ""
             echo "PENTING: Google mencocokkan package name + SHA-1 sebagai SATU"
             echo "pasangan. SHA-1 benar tetapi package name berbeda (mis."
@@ -65,7 +70,7 @@ jobs:
             echo ""
             echo "Nomor project harus SAMA dengan nomor pada client ID Web di atas."
             echo ""
-            echo "Catatan: package name APK adalah com.miyochat.app,"
+            echo "Catatan: package name APK adalah apps.miyochat.my.id,"
             echo "BUKAN com.miyochat.miyochat (itu dibuat flutter create, lalu diubah"
             echo "oleh tools/patch_android.sh baris 35)."
           } > /tmp/cfg.txt

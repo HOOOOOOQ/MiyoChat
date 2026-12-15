@@ -107,7 +107,7 @@ chmod 600 "$OUT_DIR/passwords.txt" "$OUT_DIR/keystore-base64.txt"
 log "mengambil SHA-1 dan SHA-256"
 {
   echo "MiyoChat keystore fingerprints"
-  echo "Package name: com.miyochat.app"
+  echo "Package name: apps.miyochat.my.id"
   echo
   keytool -list -v -keystore "$STORE" -alias "$ALIAS" -storepass "$STORE_PASSWORD" |
     grep -E "SHA1:|SHA256:|Valid from:|Alias name:|Owner:" | sed 's/^[[:space:]]*//'
@@ -119,11 +119,11 @@ cat <<EOF
 LANGKAH SELANJUTNYA
 1. Google Cloud Console → APIs & Services → Credentials
    → Create OAuth client ID → Android
-     Package name : com.miyochat.app
+     Package name : apps.miyochat.my.id
      SHA-1        : (lihat SHA-1-SHA-256.txt)
    → Create OAuth client ID → Web application  (dipakai GOOGLE_WEB_CLIENT_ID)
 2. Firebase → Project settings → Your apps → Add app (Android)
-     Package name : com.miyochat.app
+     Package name : apps.miyochat.my.id
      SHA-1 / SHA-256 : tempel dari file di atas
    → Unduh google-services.json → base64 → Secret GOOGLE_SERVICES_JSON_BASE64
 3. GitHub → Settings → Secrets → isi 4 secret di passwords.txt

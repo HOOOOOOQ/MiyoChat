@@ -223,8 +223,14 @@ jobs:
 
       # Selalu unggah log tes sebagai artifact. Ini satu-satunya cara membaca
       # penyebab kegagalan bila log mentah Actions tidak bisa diakses.
+      # continue-on-error WAJIB: bila kuota artefak GitHub penuh, langkah ini
+      # gagal dan MENGGAGALKAN SELURUH JOB — sehingga flutter analyze dan
+      # flutter test yang belum berjalan ikut terlewat. Log tes juga sudah
+      # dicetak ke ringkasan di langkah sebelumnya, jadi artefak ini hanya
+      # kenyamanan, bukan syarat.
       - name: Unggah log tes server
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: server-test-log
@@ -253,7 +259,7 @@ jobs:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
           # Ditanamkan ke APK agar aplikasi bisa melaporkan sidik jari
           # sertifikatnya sendiri saat login gagal.
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -382,7 +388,7 @@ jobs:
           API_BASE_URL: ${{ steps.cfg.outputs.api }}
           WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
           GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
         run: |
           set -uo pipefail
           set +e
@@ -424,6 +430,35 @@ jobs:
           ls -lh build/app/outputs/flutter-apk/ 2>/dev/null || true
           exit "$STATUS"
 
+      # --------------------------------------- Identitas APK (applicationId)
+      #
+      # Membaca applicationId LANGSUNG dari APK hasil build, bukan dari berkas
+      # sumber. Alasan: tools/patch_android.sh mengubah build.gradle SETELAH
+      # template Flutter dibuat, dan kegagalan penggantian (mis. regex tidak
+      # cocok dengan format Gradle baru) hanya terlihat di APK jadi.
+      #
+      # Bila applicationId tidak sama dengan yang diharapkan, OAuth client
+      # Android tidak akan pernah cocok dan Google membalas DEVELOPER_ERROR.
+      - name: Verifikasi applicationId di dalam APK
+        id: apkid
+        env:
+          APP_ID_EXPECTED: apps.miyochat.my.id
+        run: |
+          set -uo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)"
+          [ -n "$AAPT" ] || AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          echo "aapt: $AAPT"
+          GOT="$("$AAPT" dump badging "$APK" 2>/dev/null | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)"
+          echo "applicationId di APK : ${GOT:-(tidak terbaca)}"
+          echo "diharapkan           : $APP_ID_EXPECTED"
+          echo "app_id_terbaca=$GOT" >> "$GITHUB_OUTPUT"
+          if [ "$GOT" != "$APP_ID_EXPECTED" ]; then
+            echo "::error::applicationId APK '$GOT' != '$APP_ID_EXPECTED'. patch_android.sh gagal mengganti build.gradle."
+            exit 1
+          fi
+          echo "::notice::applicationId sesuai: $GOT"
+
       # --------------------------------------------- Fingerprint APK (penting)
       - name: SHA-1 / SHA-256 sertifikat penandatangan APK
         id: cert
@@ -434,7 +469,7 @@ jobs:
           KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
           # SHA-1 yang terdaftar di Firebase / OAuth Android. Boleh ditimpa
           # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
-          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 || '52:91:4B:E1:54:A4:F5:4D:62:55:48:58:EC:AF:BE:96:B4:56:A3:B6' }}
+          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 }}
           API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
           # Client ID Web yang DITANAM di APK ini. Bila kosong, Google menolak
           # dengan DEVELOPER_ERROR (kode 10) — gejala persis seperti package
@@ -505,7 +540,7 @@ jobs:
             echo "## 📱 APK MiyoChat siap"
             echo ""
             echo '```text'
-            echo "Package name : com.miyochat.app"
+            echo "Package name : apps.miyochat.my.id"
             echo "Signer DN    : $DN"
             echo "SHA-1        : $SHA1"
             echo "SHA-256      : $SHA256"
@@ -547,7 +582,7 @@ jobs:
               echo ""
             fi
             echo "Cocokkan nilai di atas dengan:"
-            echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`com.miyochat.app\`)"
+            echo "- **Google Cloud** → OAuth client ID tipe **Android** (package \`apps.miyochat.my.id\`)"
             echo "- **Firebase** → Project settings → Your apps → SHA-1"
             echo ""
             echo "Bila berbeda dari yang terdaftar, Google Sign-In akan gagal dengan DEVELOPER_ERROR (kode 10)."
@@ -596,13 +631,41 @@ jobs:
           cp apk-certs.txt dist/APK-FINGERPRINTS.txt
           ls -lh dist
 
+      # Kuota artefak GitHub bisa penuh (pernah terjadi: 34 APK 36 MB).
+      # continue-on-error di sini mencegah APK yang SUDAH BERHASIL DIBANGUN
+      # menghilang bersama seluruh job. Kegagalan unggah dicatat eksplisit
+      # lewat GITHUB_STEP_SUMMARY + ::warning:: sehingga tidak senyap.
       - name: Unggah artifact MiyoChat-release.apk
+        id: upload_apk
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: MiyoChat-release.apk
           path: dist/
           retention-days: 14
           if-no-files-found: error
+
+      - name: Catat hasil unggah APK
+        if: always()
+        run: |
+          {
+            if [ "${{ steps.upload_apk.outcome }}" = "success" ]; then
+              echo "APK terunggah sebagai artefak."
+            else
+              echo "## ⚠️ APK GAGAL DIUNGGAH — kuota artefak GitHub penuh"
+              echo ""
+              echo "APK **berhasil dibangun dan ditandatangani**, tetapi tidak tersimpan."
+              echo "Penyebab tersering: kuota penyimpanan artefak repo penuh."
+              echo ""
+              echo "Perbaikan: hapus artefak lama di"
+              echo "\`Settings → Actions\`, atau turunkan retensi artefak."
+              echo ""
+              echo "Sidik sertifikat dan ukuran APK tetap tercatat di \`ci-logs/apk-*.txt\`,"
+              echo "sehingga konfigurasi tetap bisa diverifikasi tanpa artefak."
+              echo ""
+              echo "::warning::APK gagal diunggah (kuota artefak penuh?) — build sendiri sukses."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Sidik sertifikat BUKAN rahasia (memang dipublikasikan ke Firebase &
       # Google Cloud), jadi aman disimpan agar bisa dibaca ulang tanpa
