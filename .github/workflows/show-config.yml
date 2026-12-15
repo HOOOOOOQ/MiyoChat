@@ -1,7 +1,7 @@
 name: Tampilkan Konfigurasi
 
 # Menerbitkan konfigurasi build apa adanya ke ci-logs/config-<run>.txt:
-#   - apakah GOOGLE_WEB_CLIENT_ID terisi, dan 28 karakter terakhirnya
+#   - apakah MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID terisi, dan 28 karakter terakhirnya
 #   - apakah API_BASE_URL / WS_BASE_URL terisi
 #   - nilai yang WAJIB didaftarkan di Google Cloud (package + SHA-1)
 #
@@ -28,19 +28,19 @@ jobs:
 
       - name: Baca konfigurasi
         env:
-          S_G: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-          V_G: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-          V_SHA: ${{ vars.EXISTING_SHA1 }}
+          S_G: ${{ secrets.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID }}
+          V_G: ${{ vars.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID }}
+          V_SHA: ${{ vars.MIYOCHAT_NEW_RELEASE_SHA1 }}
         run: |
           set -uo pipefail
           G="${S_G:-${V_G:-}}"
           {
             echo "waktu UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
             echo ""
-            echo "=== GOOGLE_WEB_CLIENT_ID (tertanam di APK) ==="
+            echo "=== MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID (tertanam di APK) ==="
             if [ -z "$G" ]; then
               echo "KOSONG -> login Google akan gagal dengan DEVELOPER_ERROR (kode 10)."
-              echo "Isi secret/variable GOOGLE_WEB_CLIENT_ID dengan OAuth client ID tipe WEB."
+              echo "Isi secret/variable MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID dengan OAuth client ID tipe WEB."
             else
               echo "terisi, panjang ${#G} karakter"
               # Nomor project Google = bagian sebelum tanda hubung. Client ID
@@ -61,7 +61,7 @@ jobs:
             if [ -n "${V_SHA:-}" ]; then
               echo "  SHA-1        : $V_SHA"
             else
-              echo "  SHA-1        : (kosong — isi variable EXISTING_SHA1 dengan SHA-1 keystore BARU)"
+              echo "  SHA-1        : (kosong — isi variable MIYOCHAT_NEW_RELEASE_SHA1 dengan SHA-1 keystore BARU)"
             fi
             echo ""
             echo "PENTING: Google mencocokkan package name + SHA-1 sebagai SATU"

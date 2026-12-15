@@ -8,7 +8,7 @@ dan Firebase.**
 
 | Hal | Nilai | Di mana |
 |---|---|---|
-| Package name | `com.miyochat.app` | `applicationId` Gradle, OAuth client Android, Firebase app |
+| Package name | `apps.miyochat.my.id` | `applicationId` Gradle, OAuth client Android, Firebase app |
 | SHA-1 | sidik jari keystore | Google Cloud (OAuth Android) + Firebase |
 | SHA-256 | sidik jari keystore | Firebase (disarankan), App Links |
 
@@ -18,15 +18,15 @@ Bila salah satu tidak cocok → Google Sign-In gagal dengan **`ApiException: 10`
 ## Alur yang disarankan (CI)
 
 ```text
-1. Actions → "Setup Keystore" → Run workflow → ketik BUAT-KEYSTORE
+1. Actions → "Setup Keystore" → Run workflow → ketik BUAT-KEYSTORE-BARU
    ↓
 2. Salin SHA-1 & SHA-256 dari job summary
    ↓
 3. Daftarkan di Google Cloud (OAuth client Android) & Firebase (+ google-services.json)
    ↓
-4. Simpan 4 secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+4. Simpan 4 secret `MIYOCHAT_NEW_KEY_*`; simpan Web client ID baru, Firebase config baru, dan variable `MIYOCHAT_NEW_RELEASE_SHA1` sesuai `docs/RESET-IDENTITAS.md`
    ↓
-5. HAPUS artifact "keystore-SIMPAN-LALU-HAPUS" (retention 1 hari)
+5. HAPUS artifact "miyochat-new-keystore-SIMPAN-LALU-HAPUS" (retention 1 hari)
    ↓
 6. Actions → "Build APK" → unduh artifact MiyoChat-release.apk
    ↓
@@ -46,16 +46,16 @@ yang benar-benar dipakai di HP.
 
 ```bash
 # Termux: pkg install openjdk-17
-tools/gen-keystore.sh ./keystore-miyochat
+tools/gen-keystore.sh ./keystore-miyochat-new
 ```
 
 Menghasilkan:
 
 ```text
-keystore-miyochat/
-├── miyochat-release.jks      # keystore RSA 2048, 10000 hari, alias "miyochat"
-├── keystore-base64.txt       # → secret KEYSTORE_BASE64
-├── passwords.txt             # → KEYSTORE_PASSWORD, KEY_PASSWORD (rahasia!)
+keystore-miyochat-new/
+├── miyochat-new-release.jks      # keystore RSA 2048, 10000 hari, alias "miyochat-prod"
+├── keystore-base64.txt       # → secret MIYOCHAT_NEW_KEYSTORE_BASE64
+├── passwords.txt             # → MIYOCHAT_NEW_KEYSTORE_PASSWORD, MIYOCHAT_NEW_KEY_PASSWORD (rahasia!)
 └── SHA-1-SHA-256.txt         # → Google Cloud & Firebase
 ```
 
@@ -80,8 +80,8 @@ Letakkan `android/key.properties` + `.jks` seperti yang dilakukan `patch_android
 ```properties
 storePassword=…
 keyPassword=…
-keyAlias=miyochat
-storeFile=miyochat-release.jks
+keyAlias=miyochat-prod
+storeFile=miyochat-new-release.jks
 ```
 
 > `key.properties` dan `*.jks` sudah ada di `.gitignore`. Jangan pernah commit.
@@ -90,26 +90,26 @@ storeFile=miyochat-release.jks
 
 | | Debug | Release (keystore) |
 |---|---|---|
-| Sumber kunci | `~/.android/debug.keystore` (dibuat otomatis) | `miyochat-release.jks` |
+| Sumber kunci | `~/.android/debug.keystore` (dibuat otomatis) | `miyochat-new-release.jks` |
 | Stabil antar mesin | ❌ (SHA-1 berbeda tiap mesin CI) | ✅ |
 | Bisa update Play Store | ❌ | ✅ |
 | Google Sign-In | Hanya jika SHA-1 debug didaftarkan | ✅ bila terdaftar |
 
-Workflow `Build APK` **tetap membangun** tanpa `KEYSTORE_BASE64`, tetapi menulis peringatan besar
+Workflow `Build APK` **tetap membangun** tanpa `MIYOCHAT_NEW_KEYSTORE_BASE64`, tetapi menulis peringatan besar
 di job summary dan mencetak SHA-1 debug-nya.
 
 ## Troubleshooting Google Sign-In
 
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
-| `ApiException: 10` / `DEVELOPER_ERROR` | SHA-1 atau package name tidak cocok | Daftarkan SHA-1 dari **Build APK summary**; pastikan package `com.miyochat.app` |
+| `ApiException: 10` / `DEVELOPER_ERROR` | SHA-1 atau package name tidak cocok | Daftarkan SHA-1 dari **Build APK summary**; pastikan package `apps.miyochat.my.id` |
 | `ApiException: 12500` | OAuth consent belum dikonfigurasi | Isi OAuth consent screen di Google Cloud |
 | `ApiException: 12501` | Pengguna membatalkan | Bukan error |
 | `ApiException: 7` | Tidak ada koneksi / Play Services | Coba di perangkat nyata dengan Play Services |
 | ID token null | `serverClientId` kosong | Pastikan `--dart-define=GOOGLE_WEB_CLIENT_ID=…` (tipe **Web**, bukan Android) |
 | Server `401` "audience" | `GOOGLE_CLIENT_ID` server ≠ Web client ID APK | Samakan nilainya |
 | Login berhasil di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan **keduanya** (debug & release) atau pakai keystore release saja |
-| Push tidak masuk | `google-services.json` tidak ada / package beda | Secret `GOOGLE_SERVICES_JSON_BASE64`; package harus `com.miyochat.app` |
+| Push tidak masuk | `google-services.json` tidak ada / package beda | Secret `MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64`; package harus `apps.miyochat.my.id` |
 
 ## Push notification (FCM)
 
@@ -119,15 +119,15 @@ E2EE hanya ada di perangkat.
 
 ### Yang perlu disiapkan
 
-1. **Firebase project** dengan package Android `com.miyochat.app`
+1. **Firebase project** dengan package Android `apps.miyochat.my.id`
    (harus sama dengan `applicationId` di `mobile/pubspec.yaml` — kalau beda, FCM diam saja).
 2. Unduh `google-services.json` dari Firebase Console.
-3. Simpan sebagai secret `GOOGLE_SERVICES_JSON_BASE64`:
+3. Simpan sebagai secret `MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64`:
    ```bash
-   base64 -w0 google-services.json | gh secret set GOOGLE_SERVICES_JSON_BASE64
+   base64 -w0 google-services.json | gh secret set MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64
    ```
-   macOS: `base64 -i google-services.json | gh secret set GOOGLE_SERVICES_JSON_BASE64`
-4. Untuk server (mengirim notifikasi), isi `FIREBASE_SERVICE_ACCOUNT_BASE64` — lihat
+   macOS: `base64 -i google-services.json | gh secret set MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64`
+4. Untuk server (mengirim notifikasi), isi `MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64` — lihat
    `docs/SECRETS.md`.
 
 **Jangan pernah commit `google-services.json`.** File itu hanya dipasang saat build.
@@ -163,7 +163,7 @@ Tanpa itu build gagal di tahap `checkDebugAarMetadata`.
 
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
-| Tidak ada notifikasi saat app tertutup | Server tidak punya service account | Isi `FIREBASE_SERVICE_ACCOUNT_BASE64` |
+| Tidak ada notifikasi saat app tertutup | Server tidak punya service account | Isi `MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64` |
 | Notifikasi masuk tapi tidak membuka chat | Payload tanpa `data.conversationId` | Periksa `server/src/push.js` |
 | Build gagal `requires core library desugaring` | `patch_android.sh` tidak dijalankan | Jalankan skrip sebelum `flutter build` |
 | Build gagal `plugin already on the classpath` | Versi plugin ditulis di dua tempat | Biarkan hanya di `settings.gradle.kts` |

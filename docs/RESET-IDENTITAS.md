@@ -46,14 +46,14 @@ Jangan menimpa yang lama. Skrip menolak bila berkas tujuan sudah ada.
 pkg install openjdk-17        # sekali saja
 git clone https://github.com/HOOOOOOQ/MiyoChat
 cd MiyoChat
-KEY_ALIAS=miyochat-prod tools/gen-keystore.sh ./keystore-baru
+MIYOCHAT_NEW_KEY_ALIAS=miyochat-prod tools/gen-keystore.sh ./keystore-baru
 ```
 
 Menghasilkan:
 
 ```
-keystore-baru/miyochat-release.jks     keystore baru
-keystore-baru/keystore-base64.txt      untuk secret KEYSTORE_BASE64
+keystore-baru/miyochat-new-release.jks     keystore baru
+keystore-baru/keystore-base64.txt      untuk secret MIYOCHAT_NEW_KEYSTORE_BASE64
 keystore-baru/passwords.txt            JANGAN dibagikan
 keystore-baru/SHA-1-SHA-256.txt        fingerprint asli
 ```
@@ -128,25 +128,28 @@ Create dua kali.)
 
 ---
 
-## 5. Secrets GitHub yang harus diganti
+## 5. Secrets GitHub untuk identitas BARU
+
+Jangan menimpa atau menghapus secret legacy. Workflow identitas baru hanya membaca nama `MIYOCHAT_NEW_*` berikut; nilai lama tetap sebagai backup dan tidak dipakai.
 
 `https://github.com/HOOOOOOQ/MiyoChat/settings/secrets/actions`
 
 | Secret | Nilai baru |
 |---|---|
-| `KEYSTORE_BASE64` | isi `keystore-base64.txt` (keystore **baru**) |
-| `KEYSTORE_PASSWORD` | dari `passwords.txt` |
-| `KEY_ALIAS` | alias baru (mis. `miyochat-prod`) |
-| `KEY_PASSWORD` | sama dengan `KEYSTORE_PASSWORD` (batasan PKCS12) |
-| `GOOGLE_WEB_CLIENT_ID` | client Web **baru** |
-| `GOOGLE_CLIENT_ID` | client Web **baru** (sama persis) |
-| `GOOGLE_SERVICES_JSON_BASE64` | `google-services.json` **baru** |
+| `MIYOCHAT_NEW_KEYSTORE_BASE64` | isi `keystore-base64.txt` (keystore **baru**) |
+| `MIYOCHAT_NEW_KEYSTORE_PASSWORD` | dari `passwords.txt` |
+| `MIYOCHAT_NEW_KEY_ALIAS` | alias baru (mis. `miyochat-prod`) |
+| `MIYOCHAT_NEW_KEY_PASSWORD` | sama dengan `MIYOCHAT_NEW_KEYSTORE_PASSWORD` (batasan PKCS12) |
+| `MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID` | client Web **baru** |
+| `MIYOCHAT_NEW_GOOGLE_CLIENT_ID` | client Web **baru** (sama persis) |
+| `MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64` | `google-services.json` **baru** |
+| `MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64` | service-account JSON project Firebase **baru**, Base64; secret server FCM |
 
 Variable (tab Variables):
 
 | Variable | Nilai |
 |---|---|
-| `EXISTING_SHA1` | SHA-1 keystore **baru** |
+| `MIYOCHAT_NEW_RELEASE_SHA1` | SHA-1 keystore **baru** |
 
 Saya tidak bisa menulis secrets/variables: percobaan sebelumnya ditolak
 `403 Resource not accessible by integration`.

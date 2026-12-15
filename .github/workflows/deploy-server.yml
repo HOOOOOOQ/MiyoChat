@@ -82,7 +82,7 @@ jobs:
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.MIYOCHAT_NEW_GOOGLE_CLIENT_ID }}
           PTERO_PANEL_URL: ${{ secrets.PTERO_PANEL_URL }}
           PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
           PTERO_SERVER_ID: ${{ secrets.PTERO_SERVER_ID }}
@@ -99,7 +99,7 @@ jobs:
             fi
           done
           if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::error::Secret berikut belum diisi: ${missing[*]}"
+            echo "::error::Secret/env berikut belum diisi: ${missing[*]} (OAuth harus dari MIYOCHAT_NEW_GOOGLE_CLIENT_ID)"
             echo "Buka Settings → Secrets and variables → Actions → Secrets."
             exit 1
           fi
@@ -128,17 +128,17 @@ jobs:
 
       - name: Peringatan bila GOOGLE_CLIENT_ID berbeda dari GOOGLE_WEB_CLIENT_ID
         env:
-          SERVER_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          APK_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+          SERVER_ID: ${{ secrets.MIYOCHAT_NEW_GOOGLE_CLIENT_ID }}
+          APK_ID: ${{ secrets.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID || vars.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID }}
         run: |
           # Nilai tidak pernah dicetak; hanya perbandingan panjang dan kesamaan.
           if [ -z "${APK_ID:-}" ]; then
-            echo "::warning::GOOGLE_WEB_CLIENT_ID belum diisi — APK akan dibangun tanpa Google Sign-In."
+            echo "::warning::MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID belum diisi — APK akan dibangun tanpa Google Sign-In."
           elif [ "${SERVER_ID}" != "${APK_ID}" ]; then
-            echo "::warning::GOOGLE_CLIENT_ID (server) BERBEDA dari GOOGLE_WEB_CLIENT_ID (APK)."
+            echo "::warning::MIYOCHAT_NEW_GOOGLE_CLIENT_ID (server) BERBEDA dari MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID (APK)."
             echo "Kedua nilai harus client ID tipe **Web** yang sama, kalau tidak login Google akan ditolak server (401 audience mismatch)."
           else
-            echo "GOOGLE_CLIENT_ID dan GOOGLE_WEB_CLIENT_ID identik — benar."
+            echo "MIYOCHAT_NEW_GOOGLE_CLIENT_ID dan MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID identik — benar."
           fi
 
       # --------------------------------------------------------------- Deploy
@@ -150,7 +150,7 @@ jobs:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           JWT_ACCESS_TTL: ${{ vars.JWT_ACCESS_TTL || '15m' }}
           JWT_REFRESH_TTL: ${{ vars.JWT_REFRESH_TTL || '30d' }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.MIYOCHAT_NEW_GOOGLE_CLIENT_ID }}
           UPLOAD_DIR: ${{ vars.UPLOAD_DIR || '/home/container/uploads' }}
           TRUST_PROXY: ${{ vars.TRUST_PROXY || '1' }}
           # Opsional: hanya dikirim bila memang diisi.
@@ -159,7 +159,7 @@ jobs:
           # tidak terpengaruh CORS, jadi bawaan ini tidak mengubah perilakunya.
           # Override kapan saja lewat secret/variable CORS_ORIGINS.
           CORS_ORIGINS: ${{ secrets.CORS_ORIGINS || vars.CORS_ORIGINS || 'https://miyochat.vercel.app' }}
-          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64 }}
           # --- Cloudflare Tunnel (opsional; kosong = server jalan tanpa HTTPS) ---
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
           CLOUDFLARE_TUNNEL_ID: ${{ secrets.CLOUDFLARE_TUNNEL_ID || vars.CLOUDFLARE_TUNNEL_ID }}
