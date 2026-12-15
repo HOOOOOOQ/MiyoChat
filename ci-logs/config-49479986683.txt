@@ -1,0 +1,24 @@
+run: 49479986683
+
+waktu UTC: 2026-12-15 06:31:39
+
+=== GOOGLE_WEB_CLIENT_ID (tertanam di APK) ===
+terisi, panjang 72 karakter
+nomor project: 133403461369
+10 karakter pertama: 1334034613…
+bentuk: benar (…apps.googleusercontent.com)
+
+=== yang WAJIB didaftarkan di Google Cloud ===
+OAuth client ID tipe Android:
+  Package name : apps.miyochat.my.id
+  SHA-1        : (kosong — isi variable EXISTING_SHA1 dengan SHA-1 keystore BARU)
+
+PENTING: Google mencocokkan package name + SHA-1 sebagai SATU
+pasangan. SHA-1 benar tetapi package name berbeda (mis.
+com.sekolah.smartabsen) tetap menghasilkan kode 10.
+
+Nomor project harus SAMA dengan nomor pada client ID Web di atas.
+
+Catatan: package name APK adalah apps.miyochat.my.id,
+BUKAN com.miyochat.miyochat (itu dibuat flutter create, lalu diubah
+oleh tools/patch_android.sh baris 35).
