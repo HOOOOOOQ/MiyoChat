@@ -796,13 +796,13 @@ fi
 KEY_PROPS="$ANDROID_DIR/key.properties"
 if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   mkdir -p "$ANDROID_DIR/app"
-  if ! printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_DIR/app/miyochat-release.jks" 2>/dev/null; then
+  if ! printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_DIR/app/miyochat-new-release.jks" 2>/dev/null; then
     # Jangan lanjut dengan keystore rusak: lebih baik gagal jelas sekarang
     # daripada menghasilkan APK debug yang dikira release.
-    die "KEYSTORE_BASE64 tidak bisa di-decode (base64 rusak/terpotong)"
+    die "MIYOCHAT_NEW_KEYSTORE_BASE64 tidak bisa di-decode (base64 rusak/terpotong)"
   fi
   # Diagnostik aman: hanya ukuran & tipe container, TIDAK ada isi rahasia.
-  JKS_SIZE="$(wc -c < "$ANDROID_DIR/app/miyochat-release.jks" | tr -d ' ')"
+  JKS_SIZE="$(wc -c < "$ANDROID_DIR/app/miyochat-new-release.jks" | tr -d ' ')"
   log "keystore ter-decode: ${JKS_SIZE} byte"
   if [ "${JKS_SIZE:-0}" -lt 1000 ]; then
     die "keystore hanya ${JKS_SIZE} byte — hampir pasti secret terpotong"
@@ -810,7 +810,7 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   # Sidik jari keystore untuk dicocokkan dengan sertifikat APK. BUKAN rahasia:
   # sidik sertifikat memang didaftarkan ke Firebase/Google Cloud.
   if command -v keytool >/dev/null 2>&1; then
-    JKS_SHA="$(keytool -list -v -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
+    JKS_SHA="$(keytool -list -v -keystore "$ANDROID_DIR/app/miyochat-new-release.jks" \
       -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -m1 'SHA256:' | sed 's/.*SHA256: //')"
     if [ -n "$JKS_SHA" ]; then
       log "keystore SHA-256: $JKS_SHA"
@@ -820,7 +820,7 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
     # `|| true` WAJIB: grep -c mengembalikan status 1 saat hitungannya 0, dan
     # dengan `set -e` itu mematikan seluruh skrip tanpa pesan — dulu muncul
     # sebagai "Process completed with exit code 1" tanpa penjelasan.
-    ENTRY_COUNT="$(keytool -list -keystore "$ANDROID_DIR/app/miyochat-release.jks" \
+    ENTRY_COUNT="$(keytool -list -keystore "$ANDROID_DIR/app/miyochat-new-release.jks" \
       -storepass "${KEYSTORE_PASSWORD}" 2>/dev/null | grep -c 'PrivateKeyEntry' || true)"
     log "entri PrivateKeyEntry: ${ENTRY_COUNT:-?} (diharapkan >=1, alias ${KEY_ALIAS:-miyochat})"
 
@@ -839,19 +839,19 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
     FP_KEY="$(printf '%s' "${KEY_PASSWORD}" | sha256sum | cut -c1-12)"
     LEN_STORE="${#KEYSTORE_PASSWORD}"
     LEN_KEY="${#KEY_PASSWORD}"
-    die "KEY_PASSWORD BERBEDA dari KEYSTORE_PASSWORD.
+    die "MIYOCHAT_NEW_KEY_PASSWORD BERBEDA dari MIYOCHAT_NEW_KEYSTORE_PASSWORD.
        Keystore PKCS12 hanya punya satu password, jadi penandatanganan akan
        gagal dengan 'Given final block not properly padded'.
        Perbaikan (pilih salah satu):
-         a) HAPUS secret KEY_PASSWORD — skrip otomatis memakai
-            KEYSTORE_PASSWORD. Paling aman, tidak ada risiko salah salin.
-         b) Isi KEY_PASSWORD dengan nilai yang SAMA PERSIS seperti
-            KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
+         a) HAPUS secret MIYOCHAT_NEW_KEY_PASSWORD — skrip otomatis memakai
+            MIYOCHAT_NEW_KEYSTORE_PASSWORD. Paling aman, tidak ada risiko salah salin.
+         b) Isi MIYOCHAT_NEW_KEY_PASSWORD dengan nilai yang SAMA PERSIS seperti
+            MIYOCHAT_NEW_KEYSTORE_PASSWORD (Settings -> Secrets and variables -> Actions).
        Lihat docs/SECRETS.md bagian 6.
 
        Bukti (sidik jari, bukan passwordnya):
-         KEYSTORE_PASSWORD : ${LEN_STORE} karakter, sha256 ${FP_STORE}…
-         KEY_PASSWORD      : ${LEN_KEY} karakter, sha256 ${FP_KEY}…
+         MIYOCHAT_NEW_KEYSTORE_PASSWORD : ${LEN_STORE} karakter, sha256 ${FP_STORE}…
+         MIYOCHAT_NEW_KEY_PASSWORD      : ${LEN_KEY} karakter, sha256 ${FP_KEY}…
        Bila panjangnya sama tetapi sidik jari berbeda, kemungkinan besar ada
        spasi/newline di ujung salah satu nilai."
   fi
@@ -865,7 +865,7 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
   fi
 
   # storeFile HARUS absolut.
-  # Sebelumnya berisi "miyochat-release.jks", yang oleh Gradle diresolusi
+  # Sebelumnya berisi "miyochat-new-release.jks", yang oleh Gradle diresolusi
   # terhadap *root project* (mobile/android/), padahal berkasnya ditulis ke
   # app/. Akibatnya SigningConfig release kosong dan AGP diam-diam memakai
   # debug key — APK "release" tertandatangani CN=Android Debug.
@@ -873,7 +873,7 @@ if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ]; then
 storePassword=${KEYSTORE_PASSWORD}
 keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}
 keyAlias=${KEY_ALIAS:-miyochat}
-storeFile=$ANDROID_DIR/app/miyochat-release.jks
+storeFile=$ANDROID_DIR/app/miyochat-new-release.jks
 EOF
   chmod 600 "$KEY_PROPS"
   # Salinan di root project: template lama & Gradle lain mencarinya di sini.
@@ -887,12 +887,12 @@ EOF
       echo "ukuran keystore : ${JKS_SIZE:-?} byte"
       echo "SHA-256 keystore: ${JKS_SHA:-tidak terbaca}"
       echo "entri PrivateKey: ${ENTRY_COUNT:-?}"
-      echo "storeFile       : $ANDROID_DIR/app/miyochat-release.jks"
+      echo "storeFile       : $ANDROID_DIR/app/miyochat-new-release.jks"
       echo '```'
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 else
-  warn "KEYSTORE_BASE64 tidak ada — APK akan ditandatangani dengan debug key (hanya untuk uji)"
+  warn "MIYOCHAT_NEW_KEYSTORE_BASE64 tidak ada — APK akan ditandatangani dengan debug key (hanya untuk uji)"
 fi
 
 # -----------------------------------------------------------------------------
@@ -906,7 +906,7 @@ fi
 # -----------------------------------------------------------------------------
 if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
   if ! printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > "$ANDROID_DIR/app/google-services.json" 2>/dev/null; then
-    warn "GOOGLE_SERVICES_JSON_BASE64 tidak bisa di-decode — FCM dinonaktifkan"
+    warn "MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64 tidak bisa di-decode — FCM dinonaktifkan"
     rm -f "$ANDROID_DIR/app/google-services.json"
   elif ! grep -q '"package_name"' "$ANDROID_DIR/app/google-services.json"; then
     warn "google-services.json terlihat tidak valid — FCM dinonaktifkan"
@@ -924,7 +924,7 @@ if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
         echo ""
         echo "### ⚠️ google-services.json tidak cocok"
         echo ""
-        echo "Secret \`GOOGLE_SERVICES_JSON_BASE64\` berisi konfigurasi untuk"
+        echo "Secret \`MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64\` berisi konfigurasi untuk"
         echo "package lain, bukan \`$APP_ID\`. Plugin Google Services akan"
         echo "menggagalkan build, jadi FCM dinonaktifkan untuk build ini."
         echo ""
@@ -932,14 +932,14 @@ if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
         echo "file ini. Hanya push notification yang nonaktif."
         echo ""
         echo "Perbaikan: unduh \`google-services.json\` dari Firebase untuk app"
-        echo "dengan package \`$APP_ID\`, lalu perbarui secret itu."
+        echo "dengan package \`$APP_ID\`, lalu perbarui secret \`MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64\`."
       } >> "$GITHUB_STEP_SUMMARY"
     fi
   else
     log "google-services.json dipasang dari secret (package cocok: $APP_ID)"
   fi
 elif [ -f "$ANDROID_DIR/app/google-services.json" ]; then
-  warn "GOOGLE_SERVICES_JSON_BASE64 kosong — memakai google-services.json yang sudah ada"
+  warn "MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64 kosong — memakai google-services.json yang sudah ada"
 fi
 
 if [ -f "$ANDROID_DIR/app/google-services.json" ]; then

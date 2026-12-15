@@ -28,20 +28,16 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
      ```
 5. Pastikan branch **main**.
 
-> **Jangan** unggah `server/.env`, `.jks`, `google-services.json`, atau isi `keystore-miyochat/`.
+> **Jangan** unggah `server/.env`, `.jks`, `google-services.json`, atau isi `keystore-miyochat-new/`.
 
-> ⚠️ **Repo ini saat ini PUBLIK.** Sebelum menjalankan langkah 2, ubah dulu:
-> **Settings → General → Danger Zone → Change repository visibility → Make private**.
-> Artifact `keystore-SIMPAN-LALU-HAPUS` berisi keystore + password; bila repo publik,
-> **siapa pun** bisa mengunduhnya dan menandatangani APK atas nama aplikasi Anda.
-> Workflow akan memberi peringatan, tetapi tidak bisa memaksa repo menjadi privat.
+> ⚠️ Pastikan repo **PRIVATE** sebelum menjalankan langkah 2. Artifact `miyochat-new-keystore-SIMPAN-LALU-HAPUS` berisi keystore + password; jangan biarkan artifact tersedia di repo publik dan hapus setelah secrets tersimpan.
 
 ---
 
 ## 2. Jalankan workflow "Setup Keystore" → salin SHA-1 & SHA-256
 
 **Selesai bila:** job summary menampilkan blok berisi `SHA-1` dan `SHA-256`, dan artifact
-`keystore-SIMPAN-LALU-HAPUS` ada.
+`miyochat-new-keystore-SIMPAN-LALU-HAPUS` ada.
 
 0. **Aktifkan GitHub Actions dulu** (kalau tidak, sidebar workflow kosong dan tombol
    *Run workflow* tidak muncul):
@@ -51,26 +47,25 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
    > "workflow tidak muncul" padahal file `.github/workflows/*.yml` sudah ada.
 1. Repo → tab **Actions**.
 2. Pilih **Setup Keystore** di sidebar → **Run workflow** (kanan).
-3. Isi `confirm` dengan **`BUAT-KEYSTORE`** (huruf besar, persis). `alias` biarkan `miyochat`.
+3. Isi `confirm` dengan **`BUAT-KEYSTORE-BARU`** (huruf besar, persis). `alias` biarkan `miyochat-prod`.
 4. Jalankan → tunggu ±1 menit.
 5. Buka run tersebut → **Summary** → salin:
    ```text
-   Package name : com.miyochat.app
+   Package name : apps.miyochat.my.id
    SHA-1        : AB:CD:…
    SHA-256      : 12:34:…
    ```
    Simpan sementara di catatan HP.
 
-> Workflow akan **menolak** berjalan bila secret `KEYSTORE_BASE64` sudah ada (mencegah
-> keystore tertimpa). Mengganti keystore = tidak bisa update aplikasi di Play Store.
+> Workflow hanya menolak bila secret `MIYOCHAT_NEW_KEYSTORE_BASE64` sudah ada. Secret `KEYSTORE_BASE64` lama sengaja diabaikan dan dibiarkan utuh. Jangan timpa atau hapus secret legacy; key baru memakai namespace `MIYOCHAT_NEW_*`.
 
 ---
 
-## 3. Google Cloud: OAuth consent + Web Client ID + Android Client ID
+## 3. Firebase/GCP project baru + OAuth consent + client IDs
 
-**Selesai bila:** Anda punya 2 Client ID: satu tipe **Web**, satu tipe **Android**.
+**Selesai bila:** ada satu project baru `miyochat-production` dan 2 Client ID: satu tipe **Web**, satu tipe **Android**.
 
-1. Buka <https://console.cloud.google.com/> → buat project (mis. `MiyoChat`).
+1. Buka <https://console.firebase.google.com/> → **Add project** → beri nama `miyochat-production`. Jika Project ID persis itu tidak tersedia, gunakan ID unik yang ditawarkan dan catat ID serta nomor project. Project Firebase ini sekaligus project Google Cloud; jangan membuat project kedua.
 2. **APIs & Services → OAuth consent screen**:
    - User type: **External** → Create.
    - App name: `MiyoChat`, email dukungan: email Anda.
@@ -80,14 +75,13 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - **Tipe Android**
      - Name: `MiyoChat Android`
-     - Package name: **`com.miyochat.app`**
+     - Package name: **`apps.miyochat.my.id`**
      - SHA-1: tempel SHA-1 dari langkah 2.
    - **Create credentials → OAuth client ID → tipe Web application**
      - Name: `MiyoChat Web`
      - Authorized JavaScript origins: `https://<domain-vercel-anda>.vercel.app` (boleh diisi
        nanti setelah deploy).
-     - **Salin Client ID** (`…apps.googleusercontent.com`) — ini `GOOGLE_WEB_CLIENT_ID`
-       dan `GOOGLE_CLIENT_ID` di server. **Bukan** client secret.
+     - **Salin Web Client ID baru** (`…apps.googleusercontent.com`) — simpan sebagai `MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID` (Actions Variable) dan `MIYOCHAT_NEW_GOOGLE_CLIENT_ID` (Actions Secret; server runtime menerimanya sebagai `GOOGLE_CLIENT_ID`). **Bukan** client secret.
 
 > Client secret tidak dipakai di mana pun. Aplikasi Android & web memakai ID token.
 
@@ -95,22 +89,21 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 ## 4. Firebase: tambah app Android + fingerprint → google-services.json
 
-**Selesai bila:** Anda punya file `google-services.json` dan isi base64-nya.
+**Selesai bila:** Anda punya file `google-services.json` dari project `miyochat-production` dan isi base64-nya.
 
-1. <https://console.firebase.google.com/> → **Add project** (boleh pakai project Google Cloud
-   yang sama) → lanjutkan.
+1. Gunakan project Firebase BARU yang dibuat pada langkah 3—jangan buat project kedua atau pakai project lama.
 2. Project settings (⚙️) → **Your apps** → ikon Android → **Add app**:
-   - Android package name: **`com.miyochat.app`**
+   - Android package name: **`apps.miyochat.my.id`**
    - App nickname: `MiyoChat`
-   - **Debug signing certificate SHA-1**: tempel SHA-1 langkah 2.
-   - Register app → **Download google-services.json**.
+   - Register app → di app settings, tambahkan **SHA-1 dan SHA-256 release** dari langkah 2.
+   - **Download google-services.json** lagi setelah fingerprint didaftarkan.
 3. Simpan isi file itu sebagai secret (langkah 5). Untuk membuat base64 dari HP:
    - Buka <https://base64guru.com/> (atau aplikasi base64 apa pun), pilih file
      `google-services.json`, salin hasil base64 (satu baris panjang).
    - **Hati-hati:** file ini bukan rahasia super, tetapi tetap jangan di-commit.
 4. (Opsional) **Cloud Messaging** sudah aktif otomatis. Untuk push dari server, buka
    **Project settings → Service accounts → Generate new private key** → simpan JSON →
-   base64 → secret `FIREBASE_SERVICE_ACCOUNT_BASE64` (untuk server).
+   base64 → secret `MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64` (untuk server).
 
 ---
 
@@ -118,38 +111,35 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 > Rujukan lengkap semua secret/variable: [`docs/SECRETS.md`](SECRETS.md).
 
-**Selesai bila:** 4 secret ada, artifact sudah dihapus.
+**Selesai bila:** empat signing secret baru tersimpan, OAuth/Firebase values baru sudah terdaftar, dan artifact sudah dihapus.
 
-1. Unduh artifact **keystore-SIMPAN-LALU-HAPUS** dari run langkah 2 (di halaman run →
+1. Unduh artifact **miyochat-new-keystore-SIMPAN-LALU-HAPUS** dari run langkah 2 (di halaman run →
    bagian **Artifacts**).
 2. Buka `keystore-base64.txt` (satu baris panjang).
 3. Repo → **Settings → Secrets and variables → Actions → New repository secret**:
 
    | Nama | Nilai |
    |---|---|
-   | `KEYSTORE_BASE64` | isi `keystore-base64.txt` (satu baris, tanpa spasi/enter) |
-   | `KEYSTORE_PASSWORD` | dari `passwords.txt` |
-   | `KEY_ALIAS` | `miyochat` |
-   | `KEY_PASSWORD` | **HARUS SAMA PERSIS** dengan `KEYSTORE_PASSWORD` — lihat catatan di bawah |
-   | `GOOGLE_SERVICES_JSON_BASE64` | base64 `google-services.json` (opsional, untuk FCM) |
-   | `FIREBASE_SERVICE_ACCOUNT_BASE64` | base64 service account (khusus server, opsional) |
+   | `MIYOCHAT_NEW_KEYSTORE_BASE64` | isi `keystore-base64.txt` (satu baris, tanpa spasi/enter) |
+   | `MIYOCHAT_NEW_KEYSTORE_PASSWORD` | dari `passwords.txt` |
+   | `MIYOCHAT_NEW_KEY_ALIAS` | `miyochat-prod` |
+   | `MIYOCHAT_NEW_KEY_PASSWORD` | **HARUS SAMA PERSIS** dengan `MIYOCHAT_NEW_KEYSTORE_PASSWORD` — lihat catatan di bawah |
+   | `MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64` | base64 `google-services.json` (opsional, untuk FCM) |
+   | `MIYOCHAT_NEW_FIREBASE_SERVICE_ACCOUNT_BASE64` | base64 service account dari Firebase project baru (khusus server, opsional) |
 
-   > ⚠️ **`KEY_PASSWORD` harus sama dengan `KEYSTORE_PASSWORD`.**
+   > ⚠️ **`MIYOCHAT_NEW_KEY_PASSWORD` harus sama dengan `MIYOCHAT_NEW_KEYSTORE_PASSWORD`.**
    > Log Setup Keystore menampilkan: `Different store and key passwords not supported
    > for PKCS12 Keystores. Ignoring user-specified keypass value.`
    > Artinya keytool **mengabaikan** `-keypass` dan memakai password store. Kalau Anda mengisi
-   > `KEY_PASSWORD` dengan nilai berbeda, penandatanganan APK akan gagal dengan
+   > `MIYOCHAT_NEW_KEY_PASSWORD` dengan nilai berbeda, penandatanganan APK akan gagal dengan
    > `Given final block not properly padded` atau `Cannot recover key`.
-   > Cukup salin nilai yang sama ke dua secret tersebut, atau **lewati `KEY_PASSWORD`
-   > sama sekali** — `tools/patch_android.sh` otomatis memakai `KEYSTORE_PASSWORD`.
+   > Cukup salin nilai yang sama ke dua secret tersebut, atau **lewati `MIYOCHAT_NEW_KEY_PASSWORD`
+   > sama sekali** — `tools/patch_android.sh` otomatis memakai `MIYOCHAT_NEW_KEYSTORE_PASSWORD`.
    >
-   > Versi lama `setup-keystore.yml` membuat password kunci yang **berbeda** dan menulisnya
-   > sebagai `KEY_PASSWORD`. Nilai itu tidak pernah benar-benar tersimpan di keystore, jadi
-   > build APK selalu gagal. Workflow sekarang menyamakan keduanya. Keystore yang sudah
-   > terlanjur dibuat **tidak perlu diganti** — cukup perbaiki/padam secret `KEY_PASSWORD`.
+   > Versi baru Setup Keystore membuat alias/password untuk signing key BARU. Jangan gunakan fingerprint atau keystore legacy untuk package baru; nama secret `MIYOCHAT_NEW_*` sengaja terpisah agar credential lama tetap menjadi backup.
 
 4. **Hapus artifact**: halaman run → Artifacts → ikon 🗑. (Retention otomatis 1 hari.)
-5. Simpan salinan `miyochat-release.jks` + password di password manager. Kehilangan = tidak bisa
+5. Simpan salinan `miyochat-new-release.jks` + password di password manager. Kehilangan = tidak bisa
    update aplikasi.
 
 ---
@@ -229,7 +219,7 @@ Total waktu realistis: **60–90 menit** (kebanyakan menunggu build).
 
 ---
 
-## 8. Isi secrets/vars API_BASE_URL, WS_BASE_URL, GOOGLE_WEB_CLIENT_ID
+## 8. Isi secrets/vars API_BASE_URL, WS_BASE_URL, MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID
 
 > Rujukan lengkap: [`docs/SECRETS.md`](SECRETS.md).
 
@@ -244,8 +234,8 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 |---|---|
 | `API_BASE_URL` | `https://api.domain-anda.com/api` |
 | `WS_BASE_URL` | `wss://api.domain-anda.com/ws` |
-| `GOOGLE_WEB_CLIENT_ID` | `…apps.googleusercontent.com` (tipe **Web**) |
-| `EXISTING_SHA1` (opsional) | SHA-1 tanda tangan APK yang terdaftar di Firebase; dipakai Summary untuk membandingkan. Default sudah diisi di workflow |
+| `MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID` | `…apps.googleusercontent.com` (tipe **Web**) |
+| `MIYOCHAT_NEW_RELEASE_SHA1` | SHA-1 dari signing key baru; dipakai untuk membandingkan APK. Tidak ada nilai bawaan — jangan isi SHA-1 lama |
 
 > Workflow membaca **Secrets lebih dulu, lalu Variables** — isi salah satu saja sudah cukup.
 > `WS_BASE_URL` diturunkan otomatis dari `API_BASE_URL` bila kosong.
@@ -261,11 +251,11 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 2. Tunggu ±10–15 menit (build pertama mengunduh Gradle + Flutter).
 3. Buka run → **Summary** → periksa blok:
    ```text
-   Package name : com.miyochat.app
+   Package name : apps.miyochat.my.id
    SHA-1        : AB:CD:…   ← harus sama dengan langkah 2
    SHA-256      : 12:34:…
    ```
-   - Bila muncul **⚠️ PERINGATAN: APK DITANDATANGANI DEBUG KEY**, berarti `KEYSTORE_BASE64`
+   - Bila muncul **⚠️ PERINGATAN: APK DITANDATANGANI DEBUG KEY**, berarti `MIYOCHAT_NEW_KEYSTORE_BASE64`
      belum terbaca. Periksa nama secret.
 4. Unduh artifact → pasang APK di HP (izinkan "Install unknown apps").
 5. Buka aplikasi → **Lanjutkan dengan Google** → pilih username → mulai chat.
@@ -289,14 +279,14 @@ Tidak ada nilai yang benar-benar rahasia di sini, jadi **Variables** lebih tepat
 
 | Pesan | Arti | Perbaikan |
 |---|---|---|
-| `ApiException: 10` / `DEVELOPER_ERROR` | **SHA-1 atau package name tidak cocok** | Daftarkan SHA-1 dari summary **Build APK** (bukan dari keystore lama). Pastikan package `com.miyochat.app` di OAuth Android & Firebase |
+| `ApiException: 10` / `DEVELOPER_ERROR` | **SHA-1 atau package name tidak cocok** | Daftarkan SHA-1 dari summary **Build APK** (bukan dari keystore lama). Pastikan package `apps.miyochat.my.id` di OAuth Android & Firebase |
 | `ApiException: 12500` | OAuth consent belum diisi | Lengkapi OAuth consent screen |
 | `ApiException: 12501` | Dibatalkan pengguna | Normal |
 | `ApiException: 7` | Tidak ada jaringan / Play Services | Coba perangkat dengan Play Store |
-| ID token `null` | `serverClientId` kosong / tipe client salah | `GOOGLE_WEB_CLIENT_ID` harus tipe **Web** |
+| ID token `null` | `serverClientId` kosong / tipe client salah | `MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID` harus tipe **Web** |
 | Workflow tidak muncul di tab Actions | Actions nonaktif | Settings → Actions → General → **Allow all actions** → Save |
 | Server: `401 Token Google tidak valid` | `GOOGLE_CLIENT_ID` server ≠ Web client | Samakan nilainya |
-| Server: `401 audience mismatch` | APK memakai Web client lain | Cek secret `GOOGLE_WEB_CLIENT_ID` |
+| Server: `401 audience mismatch` | APK memakai Web client lain | Cek secret `MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID` |
 | Login OK di debug, gagal di release | Dua SHA-1 berbeda | Daftarkan keduanya, atau pakai keystore release |
 | Web tidak bisa connect | `CORS_ORIGINS` belum memuat domain Vercel | Tambahkan lalu restart server |
 | WebSocket gagal (`wss`) | Reverse proxy tidak meneruskan upgrade | Lihat DEPLOYMENT.md |

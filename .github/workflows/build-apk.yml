@@ -3,13 +3,14 @@
 #
 # - Selalu mencetak SHA-1/SHA-256 sertifikat penandatangan APK hasil build
 #   (apksigner verify --print-certs) agar bisa dicocokkan dengan Google Cloud.
-# - Tanpa KEYSTORE_BASE64: tetap membangun (debug signing) + peringatan besar.
+# - Tanpa MIYOCHAT_NEW_KEYSTORE_BASE64: tetap membangun (debug signing) + peringatan besar.
 # - Menjalankan tes server, flutter analyze, dan flutter test SEBELUM build.
 #
 # Secrets yang dibaca:
-#   KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD,
-#   GOOGLE_SERVICES_JSON_BASE64, API_BASE_URL, WS_BASE_URL, GOOGLE_WEB_CLIENT_ID
-# (3 terakhir boleh berupa Variables biasa, tidak rahasia.)
+#   MIYOCHAT_NEW_KEYSTORE_BASE64, MIYOCHAT_NEW_KEYSTORE_PASSWORD, MIYOCHAT_NEW_KEY_ALIAS, MIYOCHAT_NEW_KEY_PASSWORD,
+#   MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64, MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID
+# Variables (bukan rahasia): API_BASE_URL, WS_BASE_URL, MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID,
+#   MIYOCHAT_NEW_RELEASE_SHA1
 # =============================================================================
 name: Build APK
 
@@ -39,10 +40,6 @@ on:
     inputs:
       api_base_url:
         description: 'Override API_BASE_URL (mis. https://api.contoh.com/api)'
-        required: false
-        type: string
-      google_web_client_id:
-        description: 'Override GOOGLE_WEB_CLIENT_ID (boleh kosong = pakai secret/variable)'
         required: false
         type: string
       build_apk:
@@ -97,9 +94,8 @@ jobs:
           I_API: ${{ inputs.api_base_url }}
           S_WS: ${{ secrets.WS_BASE_URL }}
           V_WS: ${{ vars.WS_BASE_URL }}
-          S_GOOGLE: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
-          I_GOOGLE: ${{ inputs.google_web_client_id }}
-          V_GOOGLE: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          S_GOOGLE: ${{ secrets.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID }}
+          V_GOOGLE: ${{ vars.MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID }}
         run: |
           set -uo pipefail
           # Alamat server TIDAK boleh ditebak: APK dengan alamat palsu membuat
@@ -111,14 +107,15 @@ jobs:
           # ci-logs/host-*.txt: HTTP/2 200, {"ok":true}). Tanpa bawaan ini,
           # setiap build dari main menghasilkan APK yang tidak bisa login
           # sampai seseorang mengisi Variables/Secrets secara manual.
-          # Override tetap didahulukan: input -> secret -> variable.
+          # API: input -> secret -> variable -> known backend default.
+          # Google client: hanya secret/variable MIYOCHAT_NEW_*; tidak ada legacy/input fallback.
           API="${I_API:-${S_API:-${V_API:-https://api.miyo.my.id/api}}}"
           if [ -n "$API" ]; then
             WS="${S_WS:-${V_WS:-$(echo "$API" | sed -e 's#^https:#wss:#' -e 's#^http:#ws:#' -e 's#/api$##')/ws}}"
           else
             WS="${S_WS:-${V_WS:-wss://api.miyo.my.id/ws}}"
           fi
-          GOOGLE="${I_GOOGLE:-${S_GOOGLE:-${V_GOOGLE:-}}}"
+          GOOGLE="${S_GOOGLE:-${V_GOOGLE:-}}"
           echo "api=$API" >> "$GITHUB_OUTPUT"
           echo "ws=$WS" >> "$GITHUB_OUTPUT"
           echo "google=$GOOGLE" >> "$GITHUB_OUTPUT"
@@ -137,7 +134,7 @@ jobs:
             echo "::warning::WS_BASE_URL kosong — realtime tidak akan tersambung (fallback REST tetap jalan)."
           fi
           if [ -z "$GOOGLE" ]; then
-            echo "::warning::GOOGLE_WEB_CLIENT_ID kosong — Google Sign-In akan gagal di APK ini."
+            echo "::warning::MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID kosong — Google Sign-In akan gagal di APK ini."
           fi
 
       - name: Java 17
@@ -252,14 +249,14 @@ jobs:
         # TIDAK digating PR: langkah ini membuat android/ + menambal
         # manifest. Dulu di-skip → "No pubspec.yaml" & ikon/splash gagal.
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.MIYOCHAT_NEW_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MIYOCHAT_NEW_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MIYOCHAT_NEW_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MIYOCHAT_NEW_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.MIYOCHAT_NEW_GOOGLE_SERVICES_JSON_BASE64 }}
           # Ditanamkan ke APK agar aplikasi bisa melaporkan sidik jari
           # sertifikatnya sendiri saat login gagal.
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
+          CERT_SHA1: ${{ vars.MIYOCHAT_NEW_RELEASE_SHA1 }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
@@ -388,7 +385,7 @@ jobs:
           API_BASE_URL: ${{ steps.cfg.outputs.api }}
           WS_BASE_URL: ${{ steps.cfg.outputs.ws }}
           GOOGLE_WEB_CLIENT_ID: ${{ steps.cfg.outputs.google }}
-          CERT_SHA1: ${{ vars.EXISTING_SHA1 }}
+          CERT_SHA1: ${{ vars.MIYOCHAT_NEW_RELEASE_SHA1 }}
         run: |
           set -uo pipefail
           set +e
@@ -419,10 +416,10 @@ jobs:
                 echo '```'
                 echo ""
                 echo "Keystore **PKCS12** hanya punya satu password. Gradle mencoba"
-                echo "\`KEY_PASSWORD\`, gagal, lalu berhenti."
+                echo "\`MIYOCHAT_NEW_KEY_PASSWORD\`, gagal, lalu berhenti."
                 echo ""
-                echo "**Perbaikan:** isi secret \`KEY_PASSWORD\` dengan nilai yang"
-                echo "**sama persis** seperti \`KEYSTORE_PASSWORD\`, lalu jalankan ulang."
+                echo "**Perbaikan:** isi secret \`MIYOCHAT_NEW_KEY_PASSWORD\` dengan nilai yang"
+                echo "**sama persis** seperti \`MIYOCHAT_NEW_KEYSTORE_PASSWORD\`, lalu jalankan ulang."
                 echo "Detail: \`docs/SECRETS.md\` bagian 6."
               } >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -466,10 +463,10 @@ jobs:
           # JANGAN pakai ekspresi perbandingan secret di env: nilainya tidak
           # pernah benar-benar dievaluasi (string kosong pun dianggap terisi).
           # Nilai asli diteruskan apa adanya lalu diperiksa di shell.
-          KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
+          NEW_KEYSTORE_BASE64_VALUE: ${{ secrets.MIYOCHAT_NEW_KEYSTORE_BASE64 }}
           # SHA-1 yang terdaftar di Firebase / OAuth Android. Boleh ditimpa
-          # lewat variable EXISTING_SHA1 tanpa mengubah workflow.
-          EXPECTED_SHA1: ${{ vars.EXISTING_SHA1 }}
+          # lewat variable MIYOCHAT_NEW_RELEASE_SHA1 tanpa mengubah workflow.
+          EXPECTED_SHA1: ${{ vars.MIYOCHAT_NEW_RELEASE_SHA1 }}
           API_BASE_URL_EFFECTIVE: ${{ steps.cfg.outputs.api }}
           # Client ID Web yang DITANAM di APK ini. Bila kosong, Google menolak
           # dengan DEVELOPER_ERROR (kode 10) — gejala persis seperti package
@@ -477,7 +474,7 @@ jobs:
           GOOGLE_CLIENT_EFFECTIVE: ${{ steps.cfg.outputs.google }}
         run: |
           set -euo pipefail
-          if [ -n "${KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
+          if [ -n "${NEW_KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
           echo "keystore tersedia: $HAS_KEYSTORE"
           APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
@@ -510,7 +507,7 @@ jobs:
           if [ "${HAS_KEYSTORE:-false}" = "true" ]; then
             case "$DN" in
               *"Android Debug"*)
-                echo "::error::APK ditandatangani DEBUG padahal KEYSTORE_BASE64 ada. Periksa key.properties/storeFile."
+                echo "::error::APK ditandatangani DEBUG padahal MIYOCHAT_NEW_KEYSTORE_BASE64 ada. Periksa key.properties/storeFile."
                 exit 1
                 ;;
             esac
@@ -537,7 +534,11 @@ jobs:
               echo "---"
               echo ""
             fi
-            echo "## 📱 APK MiyoChat siap"
+            if [ "${HAS_KEYSTORE:-false}" = "true" ]; then
+              echo "## 📱 APK MiyoChat — release signing key baru"
+            else
+              echo "## 🧪 APK MiyoChat untuk UJI SAJA — keystore baru belum disetel"
+            fi
             echo ""
             echo '```text'
             echo "Package name : apps.miyochat.my.id"
@@ -557,25 +558,25 @@ jobs:
               echo "Artinya Google Sign-In akan gagal dengan \`DEVELOPER_ERROR\` (kode 10) pada APK ini."
               echo "Daftarkan SHA-1 di atas pada **Google Cloud → OAuth client ID tipe Android** dan"
               echo "**Firebase → Project settings → Your apps → SHA-1**, atau pastikan"
-              echo "\`KEYSTORE_BASE64\` berisi keystore yang benar."
+              echo "\`MIYOCHAT_NEW_KEYSTORE_BASE64\` berisi keystore yang benar."
               echo ""
               echo "::warning::SHA-1 APK BEDA dari yang terdaftar — Google Sign-In akan gagal (DEVELOPER_ERROR)."
             else
-              echo "ℹ️ SHA-1 pembanding tidak tersedia (variable \`EXISTING_SHA1\` kosong)."
+              echo "ℹ️ SHA-1 pembanding tidak tersedia (variable \`MIYOCHAT_NEW_RELEASE_SHA1\` kosong)."
             fi
             echo ""
             if [ -z "${GOOGLE_CLIENT_EFFECTIVE:-}" ]; then
               echo "## ⛔ LOGIN GOOGLE AKAN GAGAL: CLIENT ID WEB KOSONG"
               echo ""
-              echo "APK ini ditanam dengan \`GOOGLE_WEB_CLIENT_ID\` **kosong**. Google akan"
+              echo "APK ini ditanam dengan \`MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID\` **kosong**. Google akan"
               echo "menolak setiap percobaan masuk dengan \`DEVELOPER_ERROR\` (kode 10) —"
               echo "gejala yang sama dengan package name/SHA-1 yang salah, jadi mudah"
               echo "salah diagnosis."
               echo ""
-              echo "Isi secret/variable \`GOOGLE_WEB_CLIENT_ID\` dengan **OAuth client ID"
+              echo "Isi secret/variable \`MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID\` dengan **OAuth client ID"
               echo "tipe Web** (bukan Android), lalu bangun ulang."
               echo ""
-              echo "::warning::GOOGLE_WEB_CLIENT_ID kosong — login Google akan gagal (DEVELOPER_ERROR)."
+              echo "::warning::MIYOCHAT_NEW_GOOGLE_WEB_CLIENT_ID kosong — login Google akan gagal (DEVELOPER_ERROR)."
               echo ""
             else
               echo "Client ID Web ditanam: \`...${GOOGLE_CLIENT_EFFECTIVE: -28}\`"
@@ -591,7 +592,7 @@ jobs:
               echo "## ⚠️ PERINGATAN: APK INI DITANDATANGANI DEBUG KEY"
               echo ""
               echo "Hanya untuk uji. Jalankan workflow **Setup Keystore** lalu isi secrets"
-              echo "\`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`."
+              echo "\`MIYOCHAT_NEW_KEYSTORE_BASE64\`, \`MIYOCHAT_NEW_KEYSTORE_PASSWORD\`, \`MIYOCHAT_NEW_KEY_ALIAS\`, \`MIYOCHAT_NEW_KEY_PASSWORD\`."
               echo ""
               echo "SHA-1 debug di atas BERBEDA di setiap mesin CI, jadi Google Sign-In"
               echo "tidak akan bekerja pada APK ini kecuali Anda mendaftarkan fingerprint tersebut."
@@ -607,11 +608,11 @@ jobs:
           # JANGAN pakai ekspresi perbandingan secret di env: nilainya tidak
           # pernah benar-benar dievaluasi (string kosong pun dianggap terisi).
           # Nilai asli diteruskan apa adanya lalu diperiksa di shell.
-          KEYSTORE_BASE64_VALUE: ${{ secrets.KEYSTORE_BASE64 }}
+          NEW_KEYSTORE_BASE64_VALUE: ${{ secrets.MIYOCHAT_NEW_KEYSTORE_BASE64 }}
           DEBUG_SHA1: ${{ steps.cert.outputs.sha1 }}
         run: |
           # Turunkan dari nilai asli, bukan dari ekspresi perbandingan secret.
-          if [ -n "${KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
+          if [ -n "${NEW_KEYSTORE_BASE64_VALUE:-}" ]; then HAS_KEYSTORE=true; else HAS_KEYSTORE=false; fi
           # `secrets` tidak boleh dipakai langsung di if: (tidak tersedia saat evaluasi).
           if [ "$HAS_KEYSTORE" != "true" ]; then
             echo "::warning::APK hanya untuk UJI (debug signing). Jalankan workflow Setup Keystore lalu isi secrets."
